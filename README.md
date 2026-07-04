@@ -1,0 +1,46 @@
+# ScholarLens
+
+Evidence-locked AI literature review workspace. Upload the PDFs you actually cite; every answer is grounded in them with page-level citations, and missing citation support is flagged instead of faked.
+
+Built with Next.js 16, Supabase (Postgres + pgvector + Auth + Storage), and NVIDIA Nemotron Ultra via the OpenAI-compatible `integrate.api.nvidia.com` endpoint. See `PLAN.md` for the full product plan.
+
+## Features (MVP)
+
+- Email/password auth, per-user data isolation (RLS everywhere)
+- Research projects dashboard
+- PDF upload → per-page extraction → chunking → NVIDIA embeddings → pgvector
+- **Document Chat** — answers only from your PDFs, cited `[S1] filename, p. 4`, with a Supported / Partial / No-source-support badge on every answer
+- **General Chat** — research assistant that refuses to fabricate citations
+- **Tools** — Research Gap Finder (corpus-grounded), Abstract Improver, Methodology Advisor
+- Export any answer to Word (.docx)
+
+## Setup
+
+1. **Supabase**: create a free project at supabase.com. Open *SQL Editor*, paste the whole of `supabase/schema.sql`, run it. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
+2. **NVIDIA key**: create a free API key at build.nvidia.com.
+3. **Env**: `copy .env.example .env.local` and fill in the three values.
+4. **Run**:
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000, sign up, create a project, upload a PDF.
+
+## Environment variables
+
+| Name | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon (public) key — safe for the browser, RLS enforces access |
+| `NVIDIA_API_KEY` | NVIDIA API key — server-side only |
+| `NVIDIA_BASE_URL` | optional, default `https://integrate.api.nvidia.com/v1` |
+| `NVIDIA_CHAT_MODEL` | optional, default `nvidia/llama-3.1-nemotron-ultra-253b-v1` |
+| `NVIDIA_EMBED_MODEL` | optional, default `nvidia/nv-embedqa-e5-v5` (1024-dim — schema depends on this) |
+
+## Notes
+
+- Scanned/image-only PDFs are rejected with a clear error (no OCR in MVP).
+- Upload limit 20 MB per PDF.
+- Grounding contract: the model can only cite `[S#]` markers that map to retrieved chunks stored with page numbers — it cannot mint a citation that doesn't exist in your library.
