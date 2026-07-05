@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export async function DELETE(
   _request: Request,
@@ -9,6 +10,13 @@ export async function DELETE(
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   const { id } = await params;
+
+  const { data: project } = await supabase
+    .from("projects")
+    .select("id, title, org_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   // Remove stored PDFs first (DB rows cascade on project delete).
   const { data: docs } = await supabase
@@ -23,8 +31,18 @@ export async function DELETE(
     await supabase.storage.from("papers").remove(paths);
   }
 
+  // RLS: only the project owner or an org admin can delete.
   const { error } = await supabase.from("projects").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, {
+    userId: user.id,
+    actorEmail: user.email,
+    orgId: project.org_id,
+    projectId: id,
+    action: "project.delete",
+    details: { title: project.title },
+  });
 
   return NextResponse.json({ ok: true });
 }

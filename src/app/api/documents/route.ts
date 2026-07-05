@@ -3,15 +3,28 @@ import { requireUser } from "@/lib/supabase/server";
 import { extractPdfPages } from "@/lib/pdf";
 import { chunkPages } from "@/lib/chunk";
 import { embedTexts } from "@/lib/nvidia";
+import { getEffectivePlan, PLAN_LIMITS, isUnlimited } from "@/lib/plans";
+import { recordUsage } from "@/lib/usage";
+import { logAudit } from "@/lib/audit";
+import { rateLimit, rateLimitResponse } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const MAX_BYTES = 20 * 1024 * 1024;
+function looksLikePdf(buffer: ArrayBuffer): boolean {
+  const head = new Uint8Array(buffer.slice(0, 5));
+  // "%PDF-"
+  return (
+    head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46 && head[4] === 0x2d
+  );
+}
 
 export async function POST(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
+  const limited = rateLimit(`documents:${user.id}`, 6, 60_000);
+  if (!limited.ok) return rateLimitResponse(limited.retryAfterSeconds);
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
@@ -23,17 +36,46 @@ export async function POST(request: Request) {
   if (!file.name.toLowerCase().endsWith(".pdf")) {
     return NextResponse.json({ error: "Only PDF files are supported" }, { status: 400 });
   }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: "PDF is larger than 20 MB" }, { status: 400 });
-  }
 
-  // Confirm the project belongs to this user (RLS also enforces this).
   const { data: project } = await supabase
     .from("projects")
-    .select("id")
+    .select("id, org_id")
     .eq("id", projectId)
-    .single();
+    .maybeSingle();
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+
+  const plan = await getEffectivePlan(supabase, user.id, project.org_id);
+  const limits = PLAN_LIMITS[plan];
+
+  if (file.size > limits.uploadMb * 1024 * 1024) {
+    return NextResponse.json(
+      { error: `PDF is larger than the ${limits.uploadMb} MB limit of the ${plan} plan` },
+      { status: 400 }
+    );
+  }
+
+  if (!isUnlimited(limits.documentsPerProject)) {
+    const { count } = await supabase
+      .from("documents")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", projectId);
+    if ((count ?? 0) >= limits.documentsPerProject) {
+      return NextResponse.json(
+        {
+          error: `This project has reached the ${limits.documentsPerProject}-document limit of the ${plan} plan.`,
+        },
+        { status: 403 }
+      );
+    }
+  }
+
+  const buffer = await file.arrayBuffer();
+  if (!looksLikePdf(buffer)) {
+    return NextResponse.json(
+      { error: "File content is not a valid PDF" },
+      { status: 400 }
+    );
+  }
 
   const { data: doc, error: docError } = await supabase
     .from("documents")
@@ -58,8 +100,6 @@ export async function POST(request: Request) {
   };
 
   try {
-    const buffer = await file.arrayBuffer();
-
     // Keep the original PDF (private bucket, per-user path).
     const storagePath = `${user.id}/${projectId}/${doc.id}.pdf`;
     const { error: uploadError } = await supabase.storage
@@ -74,7 +114,7 @@ export async function POST(request: Request) {
 
     if (chunks.length === 0) {
       return fail(
-        "No extractable text found. This looks like a scanned/image-only PDF, which the MVP does not support."
+        "No extractable text found. This looks like a scanned/image-only PDF, which is not yet supported."
       );
     }
 
@@ -105,6 +145,21 @@ export async function POST(request: Request) {
       .eq("id", doc.id)
       .select()
       .single();
+
+    await recordUsage(supabase, {
+      userId: user.id,
+      orgId: project.org_id,
+      projectId,
+      kind: "document",
+    });
+    await logAudit(supabase, {
+      userId: user.id,
+      actorEmail: user.email,
+      orgId: project.org_id,
+      projectId,
+      action: "document.upload",
+      details: { filename: file.name, pages: pages.length, chunks: rows.length },
+    });
 
     return NextResponse.json({ document: ready });
   } catch (err) {

@@ -7,31 +7,37 @@ import {
   methodologySystem,
 } from "@/lib/prompts";
 import { retrieveSources, extractSupport, citedSources, type Source } from "@/lib/rag";
+import { toolSchema, parseBody } from "@/lib/validate";
+import { getEffectivePlan } from "@/lib/plans";
+import { checkMonthlyQuota, recordUsage } from "@/lib/usage";
+import { rateLimit, rateLimitResponse } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
-
-const TOOLS = new Set(["gap_finder", "abstract_improver", "methodology"]);
 
 export async function POST(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const body = await request.json().catch(() => null);
-  const projectId = String(body?.projectId ?? "");
-  const tool = String(body?.tool ?? "");
-  const input = (body?.input ?? "").trim().slice(0, 12000);
+  const limited = rateLimit(`tools:${user.id}`, 10, 60_000);
+  if (!limited.ok) return rateLimitResponse(limited.retryAfterSeconds);
 
-  if (!projectId || !TOOLS.has(tool)) {
-    return NextResponse.json({ error: "projectId and a valid tool are required" }, { status: 400 });
+  const parsed = await parseBody(request, toolSchema);
+  if (parsed.error !== null) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
+  const { projectId, tool, input } = parsed.data;
 
   const { data: project } = await supabase
     .from("projects")
-    .select("id, title, research_question")
+    .select("id, title, research_question, org_id")
     .eq("id", projectId)
-    .single();
+    .maybeSingle();
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+
+  const plan = await getEffectivePlan(supabase, user.id, project.org_id);
+  const quotaError = await checkMonthlyQuota(supabase, user.id, plan, "tool");
+  if (quotaError) return NextResponse.json({ error: quotaError }, { status: 403 });
 
   const { count: readyDocs } = await supabase
     .from("documents")
@@ -122,6 +128,13 @@ export async function POST(request: Request) {
       input,
       output,
       sources: sourcesJson,
+    });
+
+    await recordUsage(supabase, {
+      userId: user.id,
+      orgId: project.org_id,
+      projectId,
+      kind: "tool",
     });
 
     return NextResponse.json({ output, support, sources: sourcesJson });

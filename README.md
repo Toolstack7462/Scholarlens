@@ -14,9 +14,18 @@ Built with Next.js 16, Supabase (Postgres + pgvector + Auth + Storage), and NVID
 - **Tools** — Research Gap Finder (corpus-grounded), Abstract Improver, Methodology Advisor
 - Export any answer to Word (.docx)
 
+## Enterprise features (v2 — see ENTERPRISE.md)
+
+- **Organizations** — owner/admin/member roles, email invites, shared org projects (team library, shared chats)
+- **Plans & metering** — free/pro/enterprise limits, monthly quotas on chat/tools, `/usage` dashboard
+- **Audit log** — project/document/member/export actions, visible to org admins in the org console
+- **Hardening** — zod input validation, PDF magic-byte checks, per-user rate limits, security headers (CSP etc.), session-refresh proxy
+- **SSO** — optional Google OAuth (`NEXT_PUBLIC_ENABLE_GOOGLE_AUTH=1`); SAML/OIDC via Supabase Pro
+- **Ops** — Vitest unit tests (`npm test`), GitHub Actions CI, Dockerfile (standalone output) for self-hosting
+
 ## Setup
 
-1. **Supabase**: create a free project at supabase.com. Open *SQL Editor*, paste the whole of `supabase/schema.sql`, run it. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
+1. **Supabase**: create a free project at supabase.com. Open *SQL Editor* and run, in order: all of `supabase/schema.sql`, then all of `supabase/migrations/002_enterprise.sql`. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
 2. **NVIDIA key**: create a free API key at build.nvidia.com.
 3. **Env**: `copy .env.example .env.local` and fill in the three values.
 4. **Run**:

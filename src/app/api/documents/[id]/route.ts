@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
+import { logAudit } from "@/lib/audit";
 
 export async function DELETE(
   _request: Request,
@@ -12,17 +13,36 @@ export async function DELETE(
 
   const { data: doc } = await supabase
     .from("documents")
-    .select("id, storage_path")
+    .select("id, filename, storage_path, project_id, projects(org_id)")
     .eq("id", id)
-    .single();
+    .maybeSingle();
   if (!doc) return NextResponse.json({ error: "Document not found" }, { status: 404 });
 
   if (doc.storage_path) {
     await supabase.storage.from("papers").remove([doc.storage_path]);
   }
 
-  const { error } = await supabase.from("documents").delete().eq("id", id);
+  // RLS: uploader or a project manager (owner/org admin) may delete.
+  const { error, count } = await supabase
+    .from("documents")
+    .delete({ count: "exact" })
+    .eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!count) {
+    return NextResponse.json(
+      { error: "You lack permission to delete this document" },
+      { status: 403 }
+    );
+  }
+
+  await logAudit(supabase, {
+    userId: user.id,
+    actorEmail: user.email,
+    orgId: (doc.projects as unknown as { org_id: string | null } | null)?.org_id ?? null,
+    projectId: doc.project_id,
+    action: "document.delete",
+    details: { filename: doc.filename },
+  });
 
   return NextResponse.json({ ok: true });
 }

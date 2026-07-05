@@ -16,7 +16,7 @@ export function LibraryPanel({
 }: {
   projectId: string;
   documents: Doc[];
-  onChange: (docs: Doc[]) => void;
+  onChange: React.Dispatch<React.SetStateAction<Doc[]>>;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -35,8 +35,7 @@ export function LibraryPanel({
         const res = await fetch("/api/documents", { method: "POST", body: form });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "Upload failed");
-        onChange([data.document, ...documents]);
-        documents = [data.document, ...documents];
+        onChange((prev) => [data.document, ...prev]);
       } catch (err) {
         setError(
           `${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`
@@ -50,7 +49,7 @@ export function LibraryPanel({
   async function remove(id: string) {
     if (!confirm("Remove this document and its indexed text?")) return;
     await fetch(`/api/documents/${id}`, { method: "DELETE" });
-    onChange(documents.filter((d) => d.id !== id));
+    onChange((prev) => prev.filter((d) => d.id !== id));
   }
 
   return (

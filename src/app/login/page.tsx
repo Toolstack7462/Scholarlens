@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowser } from "@/lib/supabase/client";
 
@@ -11,6 +11,28 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const googleEnabled = process.env.NEXT_PUBLIC_ENABLE_GOOGLE_AUTH === "1";
+
+  useEffect(() => {
+    // Surface OAuth-callback failures passed back via the URL.
+    const timer = setTimeout(() => {
+      if (new URLSearchParams(window.location.search).get("error") === "sso") {
+        setError("SSO sign-in failed. Try again or use email and password.");
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  async function signInWithGoogle() {
+    setError(null);
+    const supabase = createSupabaseBrowser();
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) setError(error.message);
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -109,6 +131,16 @@ export default function LoginPage() {
                 ? "Sign in"
                 : "Create account"}
           </button>
+
+          {googleEnabled && (
+            <button
+              type="button"
+              onClick={signInWithGoogle}
+              className="w-full rounded-md border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            >
+              Continue with Google
+            </button>
+          )}
         </form>
 
         <p className="mt-4 text-center text-sm text-stone-600">

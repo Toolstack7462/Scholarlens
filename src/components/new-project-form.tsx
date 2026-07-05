@@ -1,15 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+
+type OrgOption = { id: string; name: string };
 
 export function NewProjectForm() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [question, setQuestion] = useState("");
+  const [orgId, setOrgId] = useState<string>("");
+  const [orgs, setOrgs] = useState<OrgOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    fetch("/api/orgs")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.orgs) setOrgs(data.orgs);
+      })
+      .catch(() => {});
+  }, [open]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -19,7 +33,11 @@ export function NewProjectForm() {
       const res = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, researchQuestion: question }),
+        body: JSON.stringify({
+          title,
+          researchQuestion: question,
+          orgId: orgId || null,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to create project");
@@ -69,6 +87,25 @@ export function NewProjectForm() {
           className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-700"
         />
       </label>
+      {orgs.length > 0 && (
+        <label className="block">
+          <span className="text-sm font-medium text-stone-700">
+            Workspace <span className="text-stone-400">(org projects are shared with the team)</span>
+          </span>
+          <select
+            value={orgId}
+            onChange={(e) => setOrgId(e.target.value)}
+            className="mt-1 w-full rounded-md border border-stone-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-700"
+          >
+            <option value="">Personal</option>
+            {orgs.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {error && <p className="text-sm text-red-700">{error}</p>}
       <div className="flex gap-2">
         <button

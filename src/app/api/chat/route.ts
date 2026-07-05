@@ -3,6 +3,10 @@ import { requireUser } from "@/lib/supabase/server";
 import { chatComplete, type ChatMessage } from "@/lib/nvidia";
 import { groundedChatSystem, generalChatSystem } from "@/lib/prompts";
 import { retrieveSources, extractSupport, citedSources, type Source } from "@/lib/rag";
+import { chatSchema, parseBody } from "@/lib/validate";
+import { getEffectivePlan } from "@/lib/plans";
+import { checkMonthlyQuota, recordUsage } from "@/lib/usage";
+import { rateLimit, rateLimitResponse } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -11,23 +15,27 @@ export async function POST(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const body = await request.json().catch(() => null);
-  const projectId = String(body?.projectId ?? "");
-  const mode = body?.mode === "general" ? "general" : "docs";
-  const message = (body?.message ?? "").trim().slice(0, 8000);
+  const limited = rateLimit(`chat:${user.id}`, 20, 60_000);
+  if (!limited.ok) return rateLimitResponse(limited.retryAfterSeconds);
 
-  if (!projectId || !message) {
-    return NextResponse.json({ error: "projectId and message are required" }, { status: 400 });
+  const parsed = await parseBody(request, chatSchema);
+  if (parsed.error !== null) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
+  const { projectId, mode, message } = parsed.data;
 
   const { data: project } = await supabase
     .from("projects")
-    .select("id")
+    .select("id, org_id")
     .eq("id", projectId)
-    .single();
+    .maybeSingle();
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
-  // One conversation per project per mode.
+  const plan = await getEffectivePlan(supabase, user.id, project.org_id);
+  const quotaError = await checkMonthlyQuota(supabase, user.id, plan, "chat");
+  if (quotaError) return NextResponse.json({ error: quotaError }, { status: 403 });
+
+  // One conversation per project per mode (shared across org members).
   let { data: conversation } = await supabase
     .from("conversations")
     .select("id")
@@ -125,6 +133,13 @@ export async function POST(request: Request) {
       })
       .select("id")
       .single();
+
+    await recordUsage(supabase, {
+      userId: user.id,
+      orgId: project.org_id,
+      projectId,
+      kind: "chat",
+    });
 
     return NextResponse.json({
       conversationId: conversation.id,

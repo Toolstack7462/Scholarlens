@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import { requireUser } from "@/lib/supabase/server";
+import { exportSchema, parseBody } from "@/lib/validate";
+import { logAudit } from "@/lib/audit";
+import { rateLimit, rateLimitResponse } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
-
-type Citation = { ref: string; filename: string; pageFrom: number; pageTo: number };
 
 // Minimal markdown → docx: headings, bullets, bold. Enough for chat/tool output.
 function runsFrom(text: string): TextRun[] {
@@ -53,17 +54,17 @@ function paragraphsFrom(markdown: string): Paragraph[] {
 }
 
 export async function POST(request: Request) {
-  const { user } = await requireUser();
+  const { supabase, user } = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const body = await request.json().catch(() => null);
-  const title = (body?.title ?? "ScholarLens export").toString().slice(0, 150);
-  const content = (body?.content ?? "").toString();
-  const citations = (Array.isArray(body?.citations) ? body.citations : []) as Citation[];
+  const limited = rateLimit(`export:${user.id}`, 20, 60_000);
+  if (!limited.ok) return rateLimitResponse(limited.retryAfterSeconds);
 
-  if (!content.trim()) {
-    return NextResponse.json({ error: "Nothing to export" }, { status: 400 });
+  const parsed = await parseBody(request, exportSchema);
+  if (parsed.error !== null) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
+  const { title, content, citations } = parsed.data;
 
   const children: Paragraph[] = [
     new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(title)] }),
@@ -98,6 +99,13 @@ export async function POST(request: Request) {
 
   const doc = new Document({ sections: [{ children }] });
   const buffer = await Packer.toBuffer(doc);
+
+  await logAudit(supabase, {
+    userId: user.id,
+    actorEmail: user.email,
+    action: "export.docx",
+    details: { title, citations: citations.length },
+  });
 
   const safeName = title.replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-") || "export";
   return new Response(new Uint8Array(buffer), {
