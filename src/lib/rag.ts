@@ -30,11 +30,15 @@ export async function retrieveSources(
   supabase: SupabaseClient,
   projectId: string,
   query: string,
-  k = 8
+  k = 8,
+  opts?: { documentIds?: string[] }
 ): Promise<{ sources: Source[]; context: string }> {
   const [queryEmbedding] = await embedTexts([query], "query");
 
-  const fetchCount = Math.max(k * 2, 16);
+  // When scoped to specific documents, over-fetch harder since the filter
+  // is applied after the project-wide vector search.
+  const scoped = (opts?.documentIds?.length ?? 0) > 0;
+  const fetchCount = scoped ? Math.max(k * 5, 40) : Math.max(k * 2, 16);
   const { data, error } = await supabase.rpc("match_chunks", {
     p_project_id: projectId,
     p_query_embedding: queryEmbedding,
@@ -43,6 +47,10 @@ export async function retrieveSources(
   if (error) throw new Error(`Vector search failed: ${error.message}`);
 
   let rows = (data ?? []) as MatchRow[];
+  if (scoped) {
+    const allowed = new Set(opts!.documentIds);
+    rows = rows.filter((r) => allowed.has(r.document_id));
+  }
   if (rows.length > k) {
     const order = await rerank(query, rows.map((r) => r.content));
     if (order) rows = order.map((i) => rows[i]).filter(Boolean);

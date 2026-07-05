@@ -175,6 +175,7 @@ export function WritingPanel({
             className="flex-1 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-700"
           />
           <span className="text-xs text-stone-400 shrink-0">
+            {content.trim() ? `${content.trim().split(/\s+/).length} words · ` : ""}
             {saved === "saved" ? "Saved" : saved === "saving" ? "Saving…" : "Unsaved"}
           </span>
           <button

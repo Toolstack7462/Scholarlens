@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   if (parsed.error !== null) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
-  const { projectId, mode, message } = parsed.data;
+  const { projectId, mode, message, documentIds } = parsed.data;
 
   const { data: project } = await supabase
     .from("projects")
@@ -99,7 +99,9 @@ export async function POST(request: Request) {
           "Your project library is empty, so there is nothing to cite yet. Upload the PDFs you are working with (left panel) and I will answer from them with page-level citations. For general questions without citations, switch to **General Chat**.";
         support = "none";
       } else {
-        const { sources, context } = await retrieveSources(supabase, projectId, message, 8);
+        const { sources, context } = await retrieveSources(supabase, projectId, message, 8, {
+          documentIds,
+        });
         const answer = await chatComplete(
           [
             { role: "system", content: groundedChatSystem(context) },
@@ -160,4 +162,30 @@ export async function POST(request: Request) {
     const msg = err instanceof Error ? err.message : "Chat failed";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
+}
+
+// Clear a conversation (its messages cascade).
+export async function DELETE(request: Request) {
+  const { supabase, user } = await requireUser();
+  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
+  const url = new URL(request.url);
+  const projectId = url.searchParams.get("projectId") ?? "";
+  const mode = url.searchParams.get("mode") === "general" ? "general" : "docs";
+  if (!projectId) return NextResponse.json({ error: "projectId is required" }, { status: 400 });
+
+  const { error, count } = await supabase
+    .from("conversations")
+    .delete({ count: "exact" })
+    .eq("project_id", projectId)
+    .eq("mode", mode);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!count) {
+    return NextResponse.json(
+      { error: "Nothing to clear, or you lack permission (org chats are cleared by their creator or an admin)" },
+      { status: 403 }
+    );
+  }
+
+  return NextResponse.json({ ok: true });
 }

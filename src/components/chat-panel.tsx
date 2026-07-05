@@ -12,11 +12,13 @@ export function ChatPanel({
   mode,
   initialMessages,
   placeholder,
+  scopedDocIds,
 }: {
   projectId: string;
   mode: "docs" | "general";
   initialMessages: ChatMsg[];
   placeholder: string;
+  scopedDocIds?: string[];
 }) {
   const [messages, setMessages] = useState<ChatMsg[]>(initialMessages);
   const [input, setInput] = useState("");
@@ -45,7 +47,15 @@ export function ChatPanel({
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, mode, message: text }),
+        body: JSON.stringify({
+          projectId,
+          mode,
+          message: text,
+          documentIds:
+            mode === "docs" && scopedDocIds && scopedDocIds.length > 0
+              ? scopedDocIds
+              : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Request failed");
@@ -66,8 +76,39 @@ export function ChatPanel({
     }
   }
 
+  async function clearConversation() {
+    if (!confirm("Clear this conversation? This cannot be undone.")) return;
+    const res = await fetch(`/api/chat?projectId=${projectId}&mode=${mode}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setError(data?.error ?? "Clear failed");
+      return;
+    }
+    setMessages([]);
+    setError(null);
+  }
+
   return (
     <div className="flex flex-col h-full">
+      {(messages.length > 0 || (mode === "docs" && scopedDocIds && scopedDocIds.length > 0)) && (
+        <div className="flex items-center justify-between gap-3 pb-2 shrink-0">
+          <span className="text-[11px] text-stone-400">
+            {mode === "docs" && scopedDocIds && scopedDocIds.length > 0
+              ? `Searching ${scopedDocIds.length} selected document${scopedDocIds.length === 1 ? "" : "s"} only`
+              : ""}
+          </span>
+          {messages.length > 0 && (
+            <button
+              onClick={clearConversation}
+              className="text-[11px] text-stone-400 hover:text-red-700"
+            >
+              Clear conversation
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto space-y-4 pb-4">
         {messages.length === 0 && (
           <div className="rounded-lg border border-dashed border-stone-300 bg-white/60 p-6 text-sm text-stone-600">

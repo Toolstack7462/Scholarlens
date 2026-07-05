@@ -30,7 +30,7 @@ Built with Next.js 16, Supabase (Postgres + pgvector + Auth + Storage), and NVID
 
 ## Setup
 
-1. **Supabase**: create a free project at supabase.com. Open *SQL Editor* and run, in order: all of `supabase/schema.sql`, then `supabase/migrations/002_enterprise.sql`, `003_research_suite.sql`, `004_manuscript_studio.sql`, and `005_tool_kinds.sql`. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
+1. **Supabase**: create a free project at supabase.com. Open *SQL Editor* and run, in order: all of `supabase/schema.sql`, then `supabase/migrations/002_enterprise.sql`, `003_research_suite.sql`, `004_manuscript_studio.sql`, `005_tool_kinds.sql`, and `006_cover_letter.sql`. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
 2. **NVIDIA key**: create a free API key at build.nvidia.com.
 3. **Env**: `copy .env.example .env.local` and fill in the three values.
 4. **Run**:

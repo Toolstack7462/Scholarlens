@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { exportToWord } from "@/lib/download";
 
 type Stance = "supports" | "contradicts" | "mixed" | "not_addressed";
 
@@ -111,7 +112,35 @@ export function ClaimCheckPanel({ projectId }: { projectId: string }) {
       {result && (
         <>
           <div className="rounded-lg border border-stone-200 bg-white p-5">
-            <h3 className="font-serif font-semibold text-stone-900">Evidence meter</h3>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-serif font-semibold text-stone-900">Evidence meter</h3>
+              <button
+                onClick={() => {
+                  const md = [
+                    `**Claim:** ${result.claim}`,
+                    "",
+                    `**Verdict across ${result.meter.total} library documents:** ${result.meter.supports} support, ${result.meter.contradicts} contradict, ${result.meter.mixed} mixed, ${result.meter.not_addressed} not addressed.`,
+                    "",
+                    ...result.results.map((r) =>
+                      [
+                        `## ${r.filename}`,
+                        `**Stance:** ${STANCE_META[r.stance].label}${r.confidence ? ` (${r.confidence} confidence)` : ""}`,
+                        r.quote ? `> "${r.quote}"${r.page ? ` — p. ${r.page}` : ""}` : "",
+                        r.reason,
+                      ]
+                        .filter(Boolean)
+                        .join("\n\n")
+                    ),
+                  ].join("\n");
+                  exportToWord("Claim verification report", md).catch((err) =>
+                    setError(err.message)
+                  );
+                }}
+                className="text-xs text-indigo-900 hover:underline"
+              >
+                Export report
+              </button>
+            </div>
             <p className="mt-1 text-sm text-stone-600 italic">&ldquo;{result.claim}&rdquo;</p>
             <div className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-stone-100">
               {ORDER.map((stance) => {

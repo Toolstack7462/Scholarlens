@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Citation } from "@/lib/types";
 import { Markdown } from "@/components/markdown";
 import { SupportBadge } from "@/components/support-badge";
@@ -99,6 +99,22 @@ export function ToolsPanel({ projectId }: { projectId: string }) {
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<
+    { id: string; tool: ToolKey; input: string; output: string; sources: Citation[] | null; created_at: string }[]
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/tools?projectId=${projectId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.runs) setHistory(data.runs);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   const tool = TOOLS.find((t) => t.key === active)!;
 
@@ -124,6 +140,19 @@ export function ToolsPanel({ projectId }: { projectId: string }) {
         support: data.support,
         sources: data.sources ?? [],
       });
+      setHistory((prev) =>
+        [
+          {
+            id: `local-${prev.length}`,
+            tool: active,
+            input: inputs[active],
+            output: data.output,
+            sources: data.sources ?? [],
+            created_at: new Date().toISOString(),
+          },
+          ...prev,
+        ].slice(0, 10)
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Tool failed");
     } finally {
@@ -208,6 +237,42 @@ export function ToolsPanel({ projectId }: { projectId: string }) {
             <Markdown>{result.output}</Markdown>
           </div>
           <CitationList citations={result.sources} />
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="rounded-lg border border-stone-200 bg-white p-5">
+          <h3 className="font-serif font-semibold text-stone-900 text-sm">Recent runs</h3>
+          <div className="mt-2 divide-y divide-stone-100">
+            {history.map((run) => {
+              const meta = TOOLS.find((t) => t.key === run.tool);
+              if (!meta) return null;
+              return (
+                <button
+                  key={run.id}
+                  onClick={() =>
+                    setResult({
+                      tool: run.tool,
+                      output: run.output,
+                      support: null,
+                      sources: run.sources ?? [],
+                    })
+                  }
+                  className="w-full py-2 text-left hover:bg-stone-50 px-1 rounded"
+                >
+                  <p className="text-sm text-stone-700">
+                    <span className="font-medium">{meta.name}</span>
+                    {run.input && (
+                      <span className="text-stone-400"> — {run.input.slice(0, 80)}</span>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-stone-400">
+                    {new Date(run.created_at).toLocaleString()}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

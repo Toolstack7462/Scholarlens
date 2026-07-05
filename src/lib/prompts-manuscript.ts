@@ -86,6 +86,19 @@ SOURCE EXCERPTS:
 ${context}`;
 }
 
+// REASONING MODEL: submission cover letter from the manuscript's own content.
+export function coverLetterSystem(): string {
+  return `${THINKING}
+
+You write a journal submission cover letter. You receive the manuscript title, target journal, article type, journal requirements, and the manuscript's abstract/introduction text.
+
+RULES:
+1. Standard structure: addressed to "Dear Editor," — what is submitted, 2-3 sentences on what the study did and found (ONLY from the provided manuscript text), why it fits this journal's scope, standard declarations (original work, not under consideration elsewhere, all authors approved), closing.
+2. Use placeholders the author must fill: [AUTHOR NAME], [AFFILIATION], [CORRESPONDING EMAIL], [DATE], and [SUGGESTED REVIEWERS] only if the journal requires them.
+3. Under one page. Formal but not obsequious. Never oversell or promise impact.
+${ACCURACY_RULES}`;
+}
+
 // REASONING MODEL: compliance check against extracted requirements.
 export function complianceSystem(): string {
   return `${THINKING}

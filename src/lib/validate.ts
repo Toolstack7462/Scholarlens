@@ -10,6 +10,12 @@ export const chatSchema = z.object({
   projectId: z.uuid(),
   mode: z.enum(["docs", "general"]).default("docs"),
   message: z.string().trim().min(1, "Message is required").max(8000),
+  documentIds: z.array(z.uuid()).max(50).optional(),
+});
+
+export const projectPatchSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(200),
+  researchQuestion: z.string().trim().max(1000).optional().default(""),
 });
 
 export const toolSchema = z.object({
@@ -55,7 +61,7 @@ export const manuscriptPatchSchema = z.object({
 });
 
 export const manuscriptRunSchema = z.object({
-  action: z.enum(["analyze", "journal", "outline", "section", "compliance"]),
+  action: z.enum(["analyze", "journal", "outline", "section", "compliance", "cover_letter"]),
   guidelinesText: z.string().trim().max(60_000).optional().default(""),
   guidelinesUrl: z.url().optional(),
   sectionKey: z.string().trim().max(60).optional(),

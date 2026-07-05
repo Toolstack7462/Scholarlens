@@ -35,25 +35,112 @@ export function Workspace({
 }) {
   const [documents, setDocuments] = useState<Doc[]>(initialDocuments);
   const [tab, setTab] = useState<Tab>("docs");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [projectInfo, setProjectInfo] = useState({
+    title: project.title,
+    research_question: project.research_question,
+  });
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(project.title);
+  const [editQuestion, setEditQuestion] = useState(project.research_question ?? "");
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function saveProjectEdit(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingEdit(true);
+    setEditError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: editTitle, researchQuestion: editQuestion }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Save failed");
+      setProjectInfo({
+        title: data.project.title,
+        research_question: data.project.research_question,
+      });
+      setEditing(false);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
 
   return (
     <div className="flex-1 flex flex-col h-screen">
       <header className="border-b border-stone-200 bg-white shrink-0">
         <div className="px-6 py-3 flex items-center justify-between gap-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <Link
               href="/dashboard"
               className="text-xs text-stone-500 hover:text-indigo-900"
             >
               ← Projects
             </Link>
-            <h1 className="font-serif text-lg font-semibold text-stone-900 truncate">
-              {project.title}
-            </h1>
-            {project.research_question && (
-              <p className="text-xs text-stone-500 truncate">
-                {project.research_question}
-              </p>
+            {editing ? (
+              <form onSubmit={saveProjectEdit} className="mt-1 flex gap-2 flex-wrap items-center">
+                <input
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="rounded-md border border-stone-300 px-2 py-1 text-sm font-medium min-w-56"
+                />
+                <input
+                  value={editQuestion}
+                  onChange={(e) => setEditQuestion(e.target.value)}
+                  placeholder="Research question (optional)"
+                  className="rounded-md border border-stone-300 px-2 py-1 text-xs min-w-64 flex-1"
+                />
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="rounded-md bg-indigo-950 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="text-xs text-stone-500"
+                >
+                  Cancel
+                </button>
+                {editError && <span className="text-xs text-red-700">{editError}</span>}
+              </form>
+            ) : (
+              <>
+                <h1 className="font-serif text-lg font-semibold text-stone-900 truncate">
+                  {projectInfo.title}{" "}
+                  <button
+                    onClick={() => {
+                      setEditTitle(projectInfo.title);
+                      setEditQuestion(projectInfo.research_question ?? "");
+                      setEditing(true);
+                    }}
+                    className="align-middle text-xs font-sans font-normal text-stone-400 hover:text-indigo-900"
+                  >
+                    Edit
+                  </button>
+                </h1>
+                {projectInfo.research_question && (
+                  <p className="text-xs text-stone-500 truncate">
+                    {projectInfo.research_question}
+                  </p>
+                )}
+              </>
             )}
           </div>
           <div className="flex items-center gap-4 shrink-0">
@@ -77,6 +164,8 @@ export function Workspace({
             projectId={project.id}
             documents={documents}
             onChange={setDocuments}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
           />
         </aside>
 
@@ -104,6 +193,7 @@ export function Workspace({
                 mode="docs"
                 initialMessages={initialMessages.docs}
                 placeholder="Ask about your uploaded documents…"
+                scopedDocIds={Array.from(selectedIds)}
               />
             )}
             {tab === "general" && (

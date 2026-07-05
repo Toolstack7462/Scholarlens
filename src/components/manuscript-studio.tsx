@@ -29,6 +29,7 @@ type Manuscript = {
     score: { met: number; missing: number; unclear: number; score: number };
     coverLetterReady: boolean;
   } | null;
+  cover_letter: string | null;
   status: string;
 };
 
@@ -721,6 +722,34 @@ export function ManuscriptStudio({
               </label>
             </div>
           )}
+          <div className="mt-4 rounded-md border border-stone-200 p-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <p className="text-sm font-medium text-stone-800">Cover letter</p>
+                <p className="text-xs text-stone-400">
+                  Drafted from your manuscript&apos;s own abstract/introduction, with
+                  [PLACEHOLDERS] for author details. Included in the export as a separate page.
+                </p>
+              </div>
+              <button
+                onClick={() => run("cover_letter")}
+                disabled={busy !== null || sections.length === 0}
+                className="rounded-md border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:border-indigo-800 disabled:opacity-50"
+              >
+                {busy === "cover_letter"
+                  ? "Drafting…"
+                  : manuscript.cover_letter
+                    ? "Regenerate"
+                    : "Generate cover letter"}
+              </button>
+            </div>
+            {manuscript.cover_letter && (
+              <div className="mt-3 max-h-64 overflow-y-auto border-t border-stone-100 pt-3">
+                <Markdown>{manuscript.cover_letter}</Markdown>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={exportDocx}
             disabled={busy !== null || sections.length === 0}

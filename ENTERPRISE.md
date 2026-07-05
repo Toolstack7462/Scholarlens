@@ -82,6 +82,19 @@ Thesis → journal manuscript pipeline at `/projects/[id]/manuscript` (linked fr
 
 **New competitor features:** **Literature Review Synthesizer** (AnswerThis-style, Tools tab): themed synthesis from your corpus — agreements, contradictions, and honest coverage gaps, fully cited with a support badge (migration `005_tool_kinds.sql`). **Academic Language Check** (Paperpal-style, Writing Studio): copy-editor review of selection or whole draft — categorized edits (grammar/tone/clarity/consistency), submission-readiness notes, never touches claims or numbers.
 
+## v4.2 — Feature-by-feature upgrade pass
+
+One upgrade per feature, each filling a real gap (no duplicated modules):
+
+- **Auth**: forgot-password flow — reset email from the login page, `/auth/reset` page to set the new password; recovery links route through `/auth/callback?next=` for the code exchange.
+- **Projects**: inline title/research-question editing in the workspace header (`PATCH /api/projects/[id]`, audited).
+- **Library**: ingestion pipeline extracted to `src/lib/ingest.ts` (shared, idempotent — clears old chunks first); failed documents get a **Retry** button that reprocesses from the stored original (`POST /api/documents/[id]/reprocess`).
+- **Document Chat**: **scope chat to selected documents** — tick papers in the library to restrict retrieval to them ("chat with this one paper"); plus a clear-conversation button (`DELETE /api/chat`).
+- **Tools**: results are no longer lost — **Recent runs** history (last 10, `GET /api/tools`) reopens any past output.
+- **Claim Verifier**: one-click Word report export.
+- **Writing Studio**: live word count.
+- **Manuscript Studio**: **cover letter generator** completing the compliance loop — drafted from the manuscript's own abstract/introduction with author placeholders, stored (`006_cover_letter.sql`), shown in step 10, included in the DOCX as a separate page.
+
 ## Upgrading an existing install
 
 Run `supabase/migrations/002_enterprise.sql` in the Supabase SQL editor **after** the base `supabase/schema.sql`. It is idempotent and drops/recreates the RLS policies it replaces.

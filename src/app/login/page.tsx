@@ -24,6 +24,21 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, []);
 
+  async function forgotPassword() {
+    setError(null);
+    setNotice(null);
+    if (!email) {
+      setError("Enter your email above first, then click 'Forgot password?' again.");
+      return;
+    }
+    const supabase = createSupabaseBrowser();
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset`,
+    });
+    if (error) setError(error.message);
+    else setNotice("Password reset email sent — check your inbox.");
+  }
+
   async function signInWithGoogle() {
     setError(null);
     const supabase = createSupabaseBrowser();
@@ -142,6 +157,17 @@ export default function LoginPage() {
             </button>
           )}
         </form>
+
+        {mode === "signin" && (
+          <p className="mt-3 text-center">
+            <button
+              onClick={forgotPassword}
+              className="text-xs text-stone-500 hover:text-indigo-900 hover:underline"
+            >
+              Forgot password?
+            </button>
+          </p>
+        )}
 
         <p className="mt-4 text-center text-sm text-stone-600">
           {mode === "signin" ? (

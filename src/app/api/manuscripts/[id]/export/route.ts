@@ -91,6 +91,16 @@ export async function POST(
     children.push(...paragraphsFrom(section.content));
   }
 
+  if (manuscript.cover_letter) {
+    children.push(
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        children: [new TextRun("Cover letter (submit separately)")],
+      })
+    );
+    children.push(...paragraphsFrom(manuscript.cover_letter));
+  }
+
   // Source map appendix: where each section's material came from.
   children.push(
     new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun("Source map (remove before submission)")] })

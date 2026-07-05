@@ -9,6 +9,7 @@ import {
   titleKeywordsSystem,
   sectionDraftSystem,
   complianceSystem,
+  coverLetterSystem,
 } from "@/lib/prompts-manuscript";
 import { extractJson } from "@/lib/json";
 import {
@@ -404,6 +405,41 @@ export async function POST(
       await save({ compliance });
       await recordUsage(supabase, { userId: user.id, orgId: project.org_id, projectId: project.id, kind: "tool" });
       return NextResponse.json({ compliance });
+    }
+
+    // ------------------------------------------------------ Step 10: cover letter
+    if (body.action === "cover_letter") {
+      const { data: sections } = await supabase
+        .from("manuscript_sections")
+        .select("key, title, content")
+        .eq("manuscript_id", id)
+        .order("position", { ascending: true });
+      if (!sections || sections.length === 0) {
+        return NextResponse.json({ error: "Generate manuscript sections first (step 6)" }, { status: 422 });
+      }
+
+      const outline = manuscript.outline as { articleType?: string } | null;
+      // Ground the letter in the manuscript's own framing sections.
+      const framing = sections
+        .filter((s) => /abstract|introduction|conclusion/i.test(s.key + s.title))
+        .slice(0, 3)
+        .map((s) => `${s.title}:\n${s.content.slice(0, 4000)}`)
+        .join("\n\n");
+
+      const letter = await reason(
+        [
+          { role: "system", content: coverLetterSystem() },
+          {
+            role: "user",
+            content: `Title: ${manuscript.title ?? "not chosen yet"}\nJournal: ${manuscript.journal_name ?? "not stated"}\nArticle type: ${outline?.articleType ?? "not stated"}\nJournal requirements: ${JSON.stringify(manuscript.journal_requirements ?? "not provided")}\n\nMANUSCRIPT TEXT:\n${framing || sections[0].content.slice(0, 4000)}`,
+          },
+        ],
+        { temperature: 0.3, maxTokens: 1200 }
+      );
+
+      await save({ cover_letter: letter });
+      await recordUsage(supabase, { userId: user.id, orgId: project.org_id, projectId: project.id, kind: "tool" });
+      return NextResponse.json({ coverLetter: letter });
     }
 
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });

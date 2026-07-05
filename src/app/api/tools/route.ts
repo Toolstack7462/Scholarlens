@@ -18,6 +18,26 @@ import { rateLimit, rateLimitResponse } from "@/lib/ratelimit";
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
+// Recent tool runs for a project (claim checks excluded — their output is
+// structured JSON rendered by the Claim Verifier tab, not markdown).
+export async function GET(request: Request) {
+  const { supabase, user } = await requireUser();
+  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
+  const projectId = new URL(request.url).searchParams.get("projectId") ?? "";
+  if (!projectId) return NextResponse.json({ error: "projectId is required" }, { status: 400 });
+
+  const { data: runs } = await supabase
+    .from("tool_runs")
+    .select("id, tool, input, output, sources, created_at")
+    .eq("project_id", projectId)
+    .neq("tool", "claim_check")
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  return NextResponse.json({ runs: runs ?? [] });
+}
+
 export async function POST(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });

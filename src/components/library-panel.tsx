@@ -13,13 +13,18 @@ export function LibraryPanel({
   projectId,
   documents,
   onChange,
+  selectedIds,
+  onToggleSelect,
 }: {
   projectId: string;
   documents: Doc[];
   onChange: React.Dispatch<React.SetStateAction<Doc[]>>;
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleFiles(files: FileList | null) {
@@ -44,6 +49,24 @@ export function LibraryPanel({
     }
     setUploading(null);
     if (fileInput.current) fileInput.current.value = "";
+  }
+
+  async function retry(id: string) {
+    setError(null);
+    setRetrying(id);
+    try {
+      const res = await fetch(`/api/documents/${id}/reprocess`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Retry failed");
+      onChange((prev) => prev.map((d) => (d.id === id ? data.document : d)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Retry failed");
+      onChange((prev) =>
+        prev.map((d) => (d.id === id ? { ...d, status: "error" as const } : d))
+      );
+    } finally {
+      setRetrying(null);
+    }
   }
 
   async function remove(id: string) {
@@ -94,15 +117,32 @@ export function LibraryPanel({
             No documents yet. Upload the papers you are reviewing.
           </p>
         )}
+        {documents.some((d) => d.status === "ready") && (
+          <p className="text-[11px] text-stone-400">
+            Tick documents to restrict Document Chat to them; untick all to search the whole
+            library.
+          </p>
+        )}
         {documents.map((doc) => (
           <div
             key={doc.id}
             className="rounded-md border border-stone-200 bg-white p-3"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-sm font-medium text-stone-800 break-all">
-                {doc.filename}
-              </p>
+              <label className="flex items-start gap-2 min-w-0 cursor-pointer">
+                {doc.status === "ready" && (
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(doc.id)}
+                    onChange={() => onToggleSelect(doc.id)}
+                    className="mt-0.5 shrink-0"
+                    title="Include in Document Chat scope"
+                  />
+                )}
+                <span className="text-sm font-medium text-stone-800 break-all">
+                  {doc.filename}
+                </span>
+              </label>
               <button
                 onClick={() => remove(doc.id)}
                 title="Remove document"
@@ -115,12 +155,21 @@ export function LibraryPanel({
               <span
                 className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLES[doc.status]}`}
               >
-                {doc.status}
+                {retrying === doc.id ? "processing" : doc.status}
               </span>
               {doc.status === "ready" && (
                 <span className="text-[11px] text-stone-400">
                   {doc.page_count} pages · {doc.chunk_count} passages
                 </span>
+              )}
+              {doc.status === "error" && (
+                <button
+                  onClick={() => retry(doc.id)}
+                  disabled={retrying !== null}
+                  className="text-[11px] font-medium text-indigo-900 hover:underline disabled:opacity-50"
+                >
+                  {retrying === doc.id ? "Retrying…" : "Retry"}
+                </button>
               )}
             </div>
             {doc.status === "error" && doc.error_message && (
