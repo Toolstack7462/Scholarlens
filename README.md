@@ -11,8 +11,11 @@ Built with Next.js 16, Supabase (Postgres + pgvector + Auth + Storage), and NVID
 - PDF upload → per-page extraction → chunking → NVIDIA embeddings → pgvector
 - **Document Chat** — answers only from your PDFs, cited `[S1] filename, p. 4`, with a Supported / Partial / No-source-support badge on every answer
 - **General Chat** — research assistant that refuses to fabricate citations
-- **Tools** — Research Gap Finder (corpus-grounded), Abstract Improver, Methodology Advisor
-- Export any answer to Word (.docx)
+- **Claim Verifier + Evidence Meter** (Scite/Consensus-style) — state a claim; every paper in your library is classified supports / contradicts / mixed / not addressed with verbatim quotes and page numbers, aggregated into a stance meter
+- **Literature Matrix** (SciSpace-style) — auto-extracted paper × (objective, methods, sample, findings, limitations) comparison table, cached per document, CSV export
+- **Writing Studio** (Jenni-style) — autosaved draft editor with continue-writing (corpus-cited), academic paraphrase, clarity rewrite, and suggest-citations-from-my-library
+- **Tools** — Research Gap Finder (corpus-grounded), Abstract Improver, Methodology Advisor, Outline Generator, and supervisor-style Draft Feedback (Thesis-AI-style)
+- Export any answer or draft to Word (.docx)
 
 ## Enterprise features (v2 — see ENTERPRISE.md)
 
@@ -25,7 +28,7 @@ Built with Next.js 16, Supabase (Postgres + pgvector + Auth + Storage), and NVID
 
 ## Setup
 
-1. **Supabase**: create a free project at supabase.com. Open *SQL Editor* and run, in order: all of `supabase/schema.sql`, then all of `supabase/migrations/002_enterprise.sql`. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
+1. **Supabase**: create a free project at supabase.com. Open *SQL Editor* and run, in order: all of `supabase/schema.sql`, then `supabase/migrations/002_enterprise.sql`, then `supabase/migrations/003_research_suite.sql`. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
 2. **NVIDIA key**: create a free API key at build.nvidia.com.
 3. **Env**: `copy .env.example .env.local` and fill in the three values.
 4. **Run**:

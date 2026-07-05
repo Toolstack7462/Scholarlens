@@ -14,8 +14,30 @@ export const chatSchema = z.object({
 
 export const toolSchema = z.object({
   projectId: z.uuid(),
-  tool: z.enum(["gap_finder", "abstract_improver", "methodology"]),
+  tool: z.enum(["gap_finder", "abstract_improver", "methodology", "outline", "feedback"]),
   input: z.string().trim().max(12000).optional().default(""),
+});
+
+export const claimSchema = z.object({
+  projectId: z.uuid(),
+  claim: z.string().trim().min(10, "State the claim in at least a short sentence").max(1000),
+});
+
+export const matrixGenerateSchema = z.object({
+  projectId: z.uuid(),
+  documentId: z.uuid(),
+});
+
+export const writingSchema = z.object({
+  projectId: z.uuid(),
+  action: z.enum(["continue", "paraphrase", "clarify", "cite"]),
+  text: z.string().trim().min(1, "Provide some text to work with").max(24000),
+});
+
+export const draftSaveSchema = z.object({
+  projectId: z.uuid(),
+  title: z.string().trim().max(200).optional().default(""),
+  content: z.string().max(300_000),
 });
 
 export const exportSchema = z.object({

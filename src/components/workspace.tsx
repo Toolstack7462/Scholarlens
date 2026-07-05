@@ -6,13 +6,19 @@ import type { ChatMsg, Doc, Project } from "@/lib/types";
 import { LibraryPanel } from "@/components/library-panel";
 import { ChatPanel } from "@/components/chat-panel";
 import { ToolsPanel } from "@/components/tools-panel";
+import { ClaimCheckPanel } from "@/components/claim-check-panel";
+import { MatrixPanel } from "@/components/matrix-panel";
+import { WritingPanel } from "@/components/writing-panel";
 import { SignOutButton } from "@/components/sign-out-button";
 
-type Tab = "docs" | "general" | "tools";
+type Tab = "docs" | "general" | "claims" | "matrix" | "writing" | "tools";
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "docs", label: "Document Chat" },
   { key: "general", label: "General Chat" },
+  { key: "claims", label: "Claim Verifier" },
+  { key: "matrix", label: "Lit Matrix" },
+  { key: "writing", label: "Writing" },
   { key: "tools", label: "Tools" },
 ];
 
@@ -20,10 +26,12 @@ export function Workspace({
   project,
   initialDocuments,
   initialMessages,
+  initialDraft,
 }: {
   project: Project;
   initialDocuments: Doc[];
   initialMessages: { docs: ChatMsg[]; general: ChatMsg[] };
+  initialDraft: { title: string; content: string };
 }) {
   const [documents, setDocuments] = useState<Doc[]>(initialDocuments);
   const [tab, setTab] = useState<Tab>("docs");
@@ -67,12 +75,12 @@ export function Workspace({
         </aside>
 
         <main className="flex-1 flex flex-col min-w-0 px-6 py-4">
-          <div className="flex gap-1 border-b border-stone-200 mb-4 shrink-0">
+          <div className="flex gap-1 border-b border-stone-200 mb-4 shrink-0 overflow-x-auto">
             {TABS.map((t) => (
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
-                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
                   tab === t.key
                     ? "border-indigo-900 text-indigo-950"
                     : "border-transparent text-stone-500 hover:text-stone-800"
@@ -99,6 +107,13 @@ export function Workspace({
                 initialMessages={initialMessages.general}
                 placeholder="Ask a general research question…"
               />
+            )}
+            {tab === "claims" && <ClaimCheckPanel projectId={project.id} />}
+            {tab === "matrix" && (
+              <MatrixPanel projectId={project.id} documents={documents} />
+            )}
+            {tab === "writing" && (
+              <WritingPanel projectId={project.id} initialDraft={initialDraft} />
             )}
             {tab === "tools" && <ToolsPanel projectId={project.id} />}
           </div>

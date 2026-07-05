@@ -5,6 +5,8 @@ import {
   gapFinderSystem,
   abstractImproverSystem,
   methodologySystem,
+  outlineSystem,
+  feedbackSystem,
 } from "@/lib/prompts";
 import { retrieveSources, extractSupport, citedSources, type Source } from "@/lib/rag";
 import { toolSchema, parseBody } from "@/lib/validate";
@@ -83,6 +85,34 @@ export async function POST(request: Request) {
           { role: "user", content: input },
         ],
         { temperature: 0.4, maxTokens: 2500 }
+      );
+    } else if (tool === "outline") {
+      if (input.length < 15) {
+        return NextResponse.json(
+          { error: "Describe the document type and your research topic (e.g. \"Masters thesis on X in Y\")." },
+          { status: 422 }
+        );
+      }
+      output = await chatComplete(
+        [
+          { role: "system", content: outlineSystem() },
+          { role: "user", content: input },
+        ],
+        { temperature: 0.35, maxTokens: 3000 }
+      );
+    } else if (tool === "feedback") {
+      if (input.length < 200) {
+        return NextResponse.json(
+          { error: "Paste a full draft section (at least a couple of paragraphs) for meaningful feedback." },
+          { status: 422 }
+        );
+      }
+      output = await chatComplete(
+        [
+          { role: "system", content: feedbackSystem() },
+          { role: "user", content: input },
+        ],
+        { temperature: 0.3, maxTokens: 3000 }
       );
     } else {
       // methodology

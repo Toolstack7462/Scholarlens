@@ -47,11 +47,18 @@ export default async function ProjectPage({
     initialMessages[mode] = (messages ?? []) as ChatMsg[];
   }
 
+  const { data: draft } = await supabase
+    .from("drafts")
+    .select("title, content")
+    .eq("project_id", id)
+    .maybeSingle();
+
   return (
     <Workspace
       project={project}
       initialDocuments={documents ?? []}
       initialMessages={initialMessages}
+      initialDraft={{ title: draft?.title ?? "", content: draft?.content ?? "" }}
     />
   );
 }

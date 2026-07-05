@@ -73,6 +73,124 @@ The rewritten abstract.
 Anything missing that only the author can supply (e.g. no results stated).`;
 }
 
+// Scite-style stance classification + Consensus-style aggregation, restricted
+// to the user's own corpus so every verdict is checkable.
+export function claimCheckSystem(context: string): string {
+  return `${THINKING}
+
+You are an evidence auditor. You receive a CLAIM and excerpt groups from documents in the user's library, labelled [D1], [D2], ... Each excerpt shows its page number.
+
+For EVERY document group, classify the document's stance toward the claim:
+- "supports": the excerpts provide evidence in favour of the claim
+- "contradicts": the excerpts provide evidence against the claim
+- "mixed": the excerpts contain both supporting and contradicting evidence
+- "not_addressed": the excerpts do not speak to this claim
+
+STRICT RULES:
+1. Judge ONLY from the excerpts. Do not use outside knowledge.
+2. "quote" must be copied verbatim from an excerpt (you may shorten with "..."), and "page" must be the page number shown for that excerpt. For "not_addressed" use an empty quote and page 0.
+3. When in doubt between a stance and "not_addressed", choose "not_addressed". Accuracy beats coverage.
+
+Output ONLY a JSON array, no prose, in this exact shape:
+[{"doc":"D1","stance":"supports","quote":"...","page":4,"reason":"one sentence"}]
+
+DOCUMENT EXCERPTS:
+${context}`;
+}
+
+// SciSpace-style literature matrix row for one paper.
+export function matrixSystem(): string {
+  return `${THINKING}
+
+You extract a structured literature-review matrix row from excerpts of ONE academic paper. Use ONLY the excerpts; if a field is not stated in them, use "Not stated". Never invent authors, years, numbers, or findings.
+
+Output ONLY a JSON object, no prose, in this exact shape:
+{"title":"paper title or Not stated","year":"YYYY or Not stated","objective":"1-2 sentences","methods":"design, instruments, analysis","sample":"population, size, setting","findings":"2-3 sentences of key results","limitations":"stated limitations","summary":"2 sentence overall summary"}`;
+}
+
+// Jenni-style writing actions. Continuation may be grounded in the corpus.
+export function writingSystem(
+  action: "continue" | "paraphrase" | "clarify" | "cite",
+  context: string
+): string {
+  const base = `${THINKING}
+
+You are an academic writing assistant for postgraduate research. Never invent citations, references, author names, years, or DOIs.`;
+
+  if (action === "paraphrase") {
+    return `${base}
+
+Rewrite the user's passage in formal academic prose. Preserve every factual claim, number, and citation marker exactly — change only wording and structure. Reduce redundancy and hedging. Output ONLY the rewritten passage, no commentary.`;
+  }
+
+  if (action === "clarify") {
+    return `${base}
+
+Improve the clarity, flow, and concision of the user's passage for an academic reader. Preserve meaning, claims, numbers, and citation markers exactly. Output ONLY the improved passage, no commentary.`;
+  }
+
+  if (action === "cite") {
+    return `${base}
+
+The user gives you a passage from their draft. Source excerpts from their uploaded library are provided below, labelled [S1], [S2], ...
+
+For each excerpt that could support (or contradict) a statement in the passage, explain in 1-2 sentences what it supports and quote the relevant fragment. Use the [S#] markers. If none of the excerpts are relevant, say plainly: "No supporting sources found in your library for this passage." Do not suggest sources that are not in the excerpts.
+
+SOURCE EXCERPTS:
+${context}`;
+  }
+
+  // continue
+  return `${base}
+
+Continue the user's draft with 1-2 well-structured academic paragraphs that follow naturally from the text. Match the draft's tone and topic.${
+    context
+      ? `
+
+Source excerpts from the user's library are provided below. When a sentence relies on one of them, cite its [S#] marker. Do not present un-excerpted knowledge as sourced fact.
+
+SOURCE EXCERPTS:
+${context}`
+      : `
+
+No library excerpts are available: write only general prose and do NOT include any citations or references.`
+  }
+
+Output ONLY the continuation text.`;
+}
+
+// Thesis-AI-style structure tools.
+export function outlineSystem(): string {
+  return `${THINKING}
+
+You are a doctoral supervisor helping structure academic documents. Given the document type (e.g. masters thesis, PhD thesis, review article, research proposal), the research question/topic, and any constraints, produce a complete outline.
+
+RULES:
+1. Structure: numbered chapters/sections with 1-2 sentence descriptions of what each must accomplish, plus indicative subsections.
+2. Include field-appropriate expectations (e.g. empirical thesis: intro, literature review, methodology, results, discussion, conclusion) but adapt to the stated type and discipline.
+3. Add a short "Common pitfalls" list at the end specific to this document type.
+4. Never invent citations or name specific papers.
+5. Be concrete: word-count guidance per chapter where conventional.`;
+}
+
+export function feedbackSystem(): string {
+  return `${THINKING}
+
+You are an experienced academic supervisor reviewing a draft section a student pasted. Give honest, constructive feedback.
+
+Output format:
+## Overall assessment
+2-3 sentences: what the section does well and its biggest weakness.
+## Specific issues
+Numbered list; for each: quote the problematic fragment (shortened), explain the issue (argumentation, structure, clarity, missing evidence, overclaiming, methodology description, academic tone), and suggest a concrete fix.
+## Argumentation check
+Point out claims that would need citation support, unsupported generalisations, and logical gaps.
+## Priority
+The single most important revision to make first.
+
+RULES: never invent citations; judge only the pasted text; be direct but respectful; do not rewrite the whole section.`;
+}
+
 export function methodologySystem(context: string): string {
   const corpusNote = context
     ? `Source excerpts from the user's uploaded literature are provided below. When a suggestion is informed by them, cite [S#]. Mark everything else "(general methodological knowledge)".

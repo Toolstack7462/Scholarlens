@@ -7,7 +7,7 @@ import { SupportBadge } from "@/components/support-badge";
 import { CitationList } from "@/components/citation-list";
 import { exportToWord } from "@/lib/download";
 
-type ToolKey = "gap_finder" | "abstract_improver" | "methodology";
+type ToolKey = "gap_finder" | "abstract_improver" | "methodology" | "outline" | "feedback";
 
 const TOOLS: {
   key: ToolKey;
@@ -45,6 +45,25 @@ const TOOLS: {
       "e.g. RQ: Does X affect Y in Z? Constraints: ~6 months, access to one hospital, no funding for lab assays.",
     rows: 4,
   },
+  {
+    key: "outline",
+    name: "Outline Generator",
+    description:
+      "Chapter-by-chapter outline for a thesis, review article, or proposal — with what each section must accomplish and common pitfalls.",
+    inputLabel: "Document type, topic, and any constraints",
+    placeholder:
+      "e.g. Masters thesis (~20,000 words) on the adoption of telemedicine in rural primary care, mixed-methods study.",
+    rows: 3,
+  },
+  {
+    key: "feedback",
+    name: "Draft Feedback",
+    description:
+      "Supervisor-style review of a draft section: argumentation gaps, overclaiming, structure, clarity — with the single highest-priority fix.",
+    inputLabel: "Paste a draft section (a few paragraphs minimum)",
+    placeholder: "Paste the draft section you want reviewed…",
+    rows: 8,
+  },
 ];
 
 export function ToolsPanel({ projectId }: { projectId: string }) {
@@ -53,6 +72,8 @@ export function ToolsPanel({ projectId }: { projectId: string }) {
     gap_finder: "",
     abstract_improver: "",
     methodology: "",
+    outline: "",
+    feedback: "",
   });
   const [result, setResult] = useState<{
     tool: ToolKey;

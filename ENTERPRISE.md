@@ -52,6 +52,17 @@ Effective plan for an org project = the organization's plan; personal project = 
 
 Stripe billing on top of `subscriptions`/`organizations.plan` · SAML/OIDC SSO (Supabase Pro feature — config, not code) · streaming answers (SSE) · Redis-backed distributed rate limiting (in-memory limiter is per-instance; the durable layer is DB quota enforcement) · SIEM export of `audit_log` · OCR ingestion · per-org data residency.
 
+## v3 — Research suite (same day)
+
+Best-of-breed features adapted from Consensus, SciSpace, Jenni AI, Scite AI, and Thesis AI — all restricted to the user's own corpus so the no-fake-citations contract holds:
+
+- **Claim Verifier + Evidence Meter** (`/api/claim-check`, "Claim Verifier" tab): Scite-style per-document stance classification (supports/contradicts/mixed/not addressed) with verbatim quotes + pages, aggregated Consensus-style into a stance meter. Documents with no relevant passages are honestly marked "not addressed".
+- **Literature Matrix** (`/api/matrix`, `matrix_rows` table, "Lit Matrix" tab): SciSpace-style structured extraction per paper (title/year/objective/methods/sample/findings/limitations/summary), cached in DB, re-extractable, CSV export.
+- **Writing Studio** (`/api/writing`, `/api/drafts`, `drafts` table, "Writing" tab): Jenni-style draft editor — autosave (one shared draft per project), continue-writing grounded in the corpus with [S#] citations, academic paraphrase, clarity rewrite, suggest-citations-from-library. Word export.
+- **Outline Generator + Draft Feedback** (Thesis-AI-style, added to the Tools tab): chapter outlines with per-section goals and pitfalls; supervisor-style section review with argumentation check and priority fix.
+
+All new AI routes enforce plan quotas ("tool" kind), rate limits, and record usage. Migration: `supabase/migrations/003_research_suite.sql`.
+
 ## Upgrading an existing install
 
 Run `supabase/migrations/002_enterprise.sql` in the Supabase SQL editor **after** the base `supabase/schema.sql`. It is idempotent and drops/recreates the RLS policies it replaces.
