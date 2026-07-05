@@ -6,7 +6,7 @@ import { Markdown } from "@/components/markdown";
 import { CitationList } from "@/components/citation-list";
 import { exportToWord } from "@/lib/download";
 
-type Action = "continue" | "paraphrase" | "clarify" | "cite";
+type Action = "continue" | "paraphrase" | "clarify" | "cite" | "proofread";
 
 const ACTIONS: { key: Action; label: string; needsSelection: boolean; hint: string }[] = [
   {
@@ -33,6 +33,12 @@ const ACTIONS: { key: Action; label: string; needsSelection: boolean; hint: stri
     needsSelection: true,
     hint: "Finds passages in your uploaded PDFs that support (or contradict) the selection.",
   },
+  {
+    key: "proofread",
+    label: "Language check",
+    needsSelection: false,
+    hint: "Copy-editor review of the selection (or whole draft): grammar, tone, consistency, and submission readiness. Never touches your claims or numbers.",
+  },
 ];
 
 export function WritingPanel({
@@ -53,6 +59,7 @@ export function WritingPanel({
     sources: Citation[];
     selStart: number;
     selEnd: number;
+    selText: string;
   } | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
 
@@ -93,6 +100,13 @@ export function WritingPanel({
         return;
       }
       text = selection;
+    } else if (action === "proofread") {
+      // Checks the selection if there is one, otherwise the whole draft.
+      if (!content.trim()) {
+        setError("Write or paste some draft text first.");
+        return;
+      }
+      text = selection || content.slice(0, 20000);
     } else {
       if (!content.trim()) {
         setError("Write or paste some draft text first.");
@@ -118,6 +132,7 @@ export function WritingPanel({
         sources: data.sources ?? [],
         selStart,
         selEnd,
+        selText: content.slice(selStart, selEnd),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Writing action failed");
@@ -131,6 +146,13 @@ export function WritingPanel({
     if (result.action === "continue") {
       setContent((prev) => `${prev.replace(/\s+$/, "")}\n\n${result.output}`);
     } else {
+      // The draft may have changed since the action ran — never blind-splice.
+      if (content.slice(result.selStart, result.selEnd) !== result.selText) {
+        setError(
+          "The draft changed since this result was generated, so the selection can't be replaced safely. Copy the result manually or re-run the action."
+        );
+        return;
+      }
       setContent(
         (prev) => prev.slice(0, result.selStart) + result.output + prev.slice(result.selEnd)
       );
@@ -223,7 +245,7 @@ export function WritingPanel({
               <Markdown>{result.output}</Markdown>
             </div>
             <CitationList citations={result.sources} />
-            {result.action !== "cite" && (
+            {result.action !== "cite" && result.action !== "proofread" && (
               <button
                 onClick={applyResult}
                 className="mt-3 w-full rounded-md bg-indigo-950 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-900"

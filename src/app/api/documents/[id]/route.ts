@@ -18,11 +18,9 @@ export async function DELETE(
     .maybeSingle();
   if (!doc) return NextResponse.json({ error: "Document not found" }, { status: 404 });
 
-  if (doc.storage_path) {
-    await supabase.storage.from("papers").remove([doc.storage_path]);
-  }
-
   // RLS: uploader or a project manager (owner/org admin) may delete.
+  // Delete the row FIRST — only remove the stored file once the permission
+  // check has actually passed.
   const { error, count } = await supabase
     .from("documents")
     .delete({ count: "exact" })
@@ -33,6 +31,12 @@ export async function DELETE(
       { error: "You lack permission to delete this document" },
       { status: 403 }
     );
+  }
+
+  if (doc.storage_path) {
+    // Best-effort: storage paths live under the uploader's folder, so an org
+    // admin deleting someone else's document cannot remove the file itself.
+    await supabase.storage.from("papers").remove([doc.storage_path]);
   }
 
   await logAudit(supabase, {

@@ -7,7 +7,13 @@ import { SupportBadge } from "@/components/support-badge";
 import { CitationList } from "@/components/citation-list";
 import { exportToWord } from "@/lib/download";
 
-type ToolKey = "gap_finder" | "abstract_improver" | "methodology" | "outline" | "feedback";
+type ToolKey =
+  | "gap_finder"
+  | "abstract_improver"
+  | "methodology"
+  | "outline"
+  | "feedback"
+  | "lit_review";
 
 const TOOLS: {
   key: ToolKey;
@@ -17,6 +23,15 @@ const TOOLS: {
   placeholder: string;
   rows: number;
 }[] = [
+  {
+    key: "lit_review",
+    name: "Literature Review Synthesizer",
+    description:
+      "Synthesizes a themed mini literature review from your uploaded papers — agreements, contradictions, and honest coverage gaps, every claim cited.",
+    inputLabel: "Topic (optional — defaults to your project's research question)",
+    placeholder: "e.g. effectiveness of telemedicine for chronic disease management",
+    rows: 2,
+  },
   {
     key: "gap_finder",
     name: "Research Gap Finder",
@@ -74,6 +89,7 @@ export function ToolsPanel({ projectId }: { projectId: string }) {
     methodology: "",
     outline: "",
     feedback: "",
+    lit_review: "",
   });
   const [result, setResult] = useState<{
     tool: ToolKey;

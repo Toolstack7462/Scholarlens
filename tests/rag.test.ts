@@ -24,6 +24,11 @@ describe("extractSupport", () => {
     expect(extractSupport("Answer.\nsupport: Partial.").support).toBe("partial");
   });
 
+  it("tolerates markdown bold around the marker", () => {
+    expect(extractSupport("Answer.\n**SUPPORT: full**").support).toBe("full");
+    expect(extractSupport("Answer.\n**SUPPORT: none.**").support).toBe("none");
+  });
+
   it("returns unknown when the model omitted the line", () => {
     const { content, support } = extractSupport("Just an answer with no marker.");
     expect(support).toBe("unknown");
@@ -44,9 +49,7 @@ describe("citedSources", () => {
     expect(cited.map((s) => s.ref)).toEqual(["S1", "S3"]);
   });
 
-  it("falls back to the top sources when none are cited explicitly", () => {
-    const cited = citedSources("An answer without markers.", sources);
-    expect(cited.length).toBe(3);
-    expect(cited[0].ref).toBe("S1");
+  it("returns no citations when the answer cites nothing (no misleading fallback)", () => {
+    expect(citedSources("An answer without markers.", sources)).toEqual([]);
   });
 });

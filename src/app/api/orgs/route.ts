@@ -25,11 +25,13 @@ export async function GET() {
     })
     .filter(Boolean);
 
+  // Invites are stored lowercased; exact match avoids ilike's wildcard
+  // semantics (an email containing "_" would otherwise match any character).
   const { data: invites } = await supabase
     .from("org_invites")
     .select("id, org_id, email, role, created_at, organizations(name)")
     .is("accepted_at", null)
-    .ilike("email", user.email ?? "");
+    .eq("email", (user.email ?? "").toLowerCase());
 
   const pendingInvites = (invites ?? []).map((i) => ({
     id: i.id,

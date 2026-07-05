@@ -23,6 +23,7 @@ export function MatrixPanel({
 }) {
   const [rows, setRows] = useState<Map<string, RowData>>(new Map());
   const [working, setWorking] = useState<string | null>(null); // documentId or "all"
+  const [progress, setProgress] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const readyDocs = documents.filter((d) => d.status === "ready");
@@ -76,14 +77,17 @@ export function MatrixPanel({
   async function generateMissing() {
     setError(null);
     setWorking("all");
+    const missing = readyDocs.filter((d) => !rows.has(d.id));
     try {
-      for (const doc of readyDocs) {
-        if (!rows.has(doc.id)) await generate(doc.id);
+      for (let i = 0; i < missing.length; i++) {
+        setProgress(`${i + 1}/${missing.length}`);
+        await generate(missing[i].id);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Generation failed");
     } finally {
       setWorking(null);
+      setProgress("");
     }
   }
 
@@ -105,7 +109,7 @@ export function MatrixPanel({
           .join(",")
       );
     }
-    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -136,7 +140,7 @@ export function MatrixPanel({
               disabled={working !== null || readyDocs.length === 0 || doneCount === readyDocs.length}
               className="rounded-md bg-indigo-950 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-900 disabled:opacity-50"
             >
-              {working === "all" ? "Extracting…" : "Extract missing rows"}
+              {working === "all" ? `Extracting ${progress}…` : "Extract missing rows"}
             </button>
             <button
               onClick={exportCsv}

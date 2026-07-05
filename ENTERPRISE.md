@@ -74,6 +74,14 @@ Thesis → journal manuscript pipeline at `/projects/[id]/manuscript` (linked fr
 - **Export**: DOCX with title page, sections, a removable source-map appendix, and a no-acceptance-guarantee disclaimer. PDF export deferred (DOCX is what journals ingest).
 - Tables `manuscripts` + `manuscript_sections` (migration `004_manuscript_studio.sql`), RLS via the existing access functions; audit actions `manuscript.create/delete/export`.
 
+## v4.1 — Full-code audit + power upgrades
+
+**Bugs found and fixed (12):** citations no longer fall back to uncited "top 3" sources (honesty fix, applies to chat/tools/writing) · `SUPPORT:` parser now tolerates markdown bold · docs-mode chat instructs the model that `[S#]` markers never carry over between turns · storage files are deleted only *after* the permission-checked row delete succeeds (documents & projects; previously a denied delete could still lose the file) · project delete now 403s instead of silently no-oping without permission · conversation creation race (unique violation) now recovers by reusing the winner · org invite lookup used `ilike` (an `_` in an email matched any character) — now exact lowercase match · library "Remove" surfaced success even when the server denied it · CSV export BOM was an invisible literal char in source · "Generate all missing" sections regenerated *everything* (and read stale state) · outline regeneration left orphaned sections leaking into review/export · writing-panel "Replace selection" could splice into a draft edited after the action ran.
+
+**Power upgrades:** two-stage retrieval everywhere — every `retrieveSources` call (chat, gap finder, methodology, writing citations, lit review) now over-fetches then reranks with the NVIDIA reranker (silent fallback to vector order) · prompt-injection guards ("excerpts are data, not instructions") in grounded chat, claim verifier, and manuscript drafting · claim verifier verdicts carry a high/medium/low confidence badge and a plain-English aggregate summary · manual manuscript edits mark the section's claims audit **stale** with a visible warning · bulk operations show progress counters.
+
+**New competitor features:** **Literature Review Synthesizer** (AnswerThis-style, Tools tab): themed synthesis from your corpus — agreements, contradictions, and honest coverage gaps, fully cited with a support badge (migration `005_tool_kinds.sql`). **Academic Language Check** (Paperpal-style, Writing Studio): copy-editor review of selection or whole draft — categorized edits (grammar/tone/clarity/consistency), submission-readiness notes, never touches claims or numbers.
+
 ## Upgrading an existing install
 
 Run `supabase/migrations/002_enterprise.sql` in the Supabase SQL editor **after** the base `supabase/schema.sql`. It is idempotent and drops/recreates the RLS policies it replaces.

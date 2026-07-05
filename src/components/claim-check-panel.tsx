@@ -8,6 +8,7 @@ type ClaimResult = {
   documentId: string;
   filename: string;
   stance: Stance;
+  confidence: "high" | "medium" | "low" | null;
   quote: string;
   page: number | null;
   reason: string;
@@ -134,10 +135,16 @@ export function ClaimCheckPanel({ projectId }: { projectId: string }) {
                 </span>
               ))}
             </div>
-            <p className="mt-3 text-xs text-stone-400">
-              This meter reflects only the {result.meter.total} document
-              {result.meter.total === 1 ? "" : "s"} in this project — it is not a survey of the
-              wider literature.
+            <p className="mt-3 text-sm text-stone-600">
+              Of the {result.meter.total} document{result.meter.total === 1 ? "" : "s"} in your
+              library, {result.meter.supports} support{result.meter.supports === 1 ? "s" : ""} the
+              claim, {result.meter.contradicts} contradict{result.meter.contradicts === 1 ? "s" : ""}{" "}
+              it, {result.meter.mixed} show{result.meter.mixed === 1 ? "s" : ""} mixed evidence, and{" "}
+              {result.meter.not_addressed} do{result.meter.not_addressed === 1 ? "es" : ""} not
+              address it.
+            </p>
+            <p className="mt-1 text-xs text-stone-400">
+              This reflects only your project library — it is not a survey of the wider literature.
             </p>
           </div>
 
@@ -151,10 +158,17 @@ export function ClaimCheckPanel({ projectId }: { projectId: string }) {
                 >
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <p className="text-sm font-medium text-stone-800 break-all">{r.filename}</p>
-                    <span
-                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium ${STANCE_META[r.stance].badge}`}
-                    >
-                      {STANCE_META[r.stance].label}
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {r.confidence && (
+                        <span className="rounded-full border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] text-stone-500">
+                          {r.confidence} confidence
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${STANCE_META[r.stance].badge}`}
+                      >
+                        {STANCE_META[r.stance].label}
+                      </span>
                     </span>
                   </div>
                   {r.quote && (

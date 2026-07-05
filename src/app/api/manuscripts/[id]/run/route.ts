@@ -219,6 +219,21 @@ export async function POST(
       };
 
       await save({ outline });
+
+      // Outline regeneration can change section keys — delete sections that no
+      // longer exist in the plan so they don't leak into review/export.
+      const validKeys = new Set(outline.sections.map((s) => s.key));
+      const { data: existingSections } = await supabase
+        .from("manuscript_sections")
+        .select("id, key")
+        .eq("manuscript_id", id);
+      const orphanIds = (existingSections ?? [])
+        .filter((s) => !validKeys.has(s.key))
+        .map((s) => s.id);
+      if (orphanIds.length > 0) {
+        await supabase.from("manuscript_sections").delete().in("id", orphanIds);
+      }
+
       await recordUsage(supabase, { userId: user.id, orgId: project.org_id, projectId: project.id, kind: "tool" });
       return NextResponse.json({ outline });
     }

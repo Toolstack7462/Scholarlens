@@ -17,10 +17,13 @@ const STANCES: Stance[] = ["supports", "contradicts", "mixed", "not_addressed"];
 type ModelVerdict = {
   doc?: string;
   stance?: string;
+  confidence?: string;
   quote?: string;
   page?: number;
   reason?: string;
 };
+
+const CONFIDENCES = ["high", "medium", "low"] as const;
 
 type MatchRow = {
   document_id: string;
@@ -114,10 +117,14 @@ export async function POST(request: Request) {
       const v = verdicts.find((x) => x.doc === d.ref);
       const stance: Stance =
         v && STANCES.includes(v.stance as Stance) ? (v.stance as Stance) : "not_addressed";
+      const confidence = CONFIDENCES.includes(v?.confidence as (typeof CONFIDENCES)[number])
+        ? (v?.confidence as (typeof CONFIDENCES)[number])
+        : "low";
       return {
         documentId: d.id,
         filename: d.filename,
         stance,
+        confidence: stance === "not_addressed" ? null : confidence,
         quote: stance === "not_addressed" ? "" : (v?.quote ?? "").slice(0, 600),
         page: stance === "not_addressed" ? null : (v?.page ?? null),
         reason: (v?.reason ?? "").slice(0, 400),
@@ -131,6 +138,7 @@ export async function POST(request: Request) {
           documentId: d.id,
           filename: d.filename,
           stance: "not_addressed",
+          confidence: null,
           quote: "",
           page: null,
           reason: "No passages related to this claim were found in this document.",

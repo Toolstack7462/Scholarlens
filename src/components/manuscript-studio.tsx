@@ -91,6 +91,7 @@ export function ManuscriptStudio({
   const [editContent, setEditContent] = useState("");
   const [blocking, setBlocking] = useState<{ section: string; claim: string; label: string }[] | null>(null);
   const [confirmExport, setConfirmExport] = useState(false);
+  const [sectionProgress, setSectionProgress] = useState("");
 
   async function api(path: string, init?: RequestInit) {
     const res = await fetch(path, {
@@ -162,11 +163,15 @@ export function ManuscriptStudio({
     if (!manuscript?.outline) return;
     setBusy("all-sections");
     setError(null);
+    // Skip already-generated sections ("missing" means missing).
+    const existing = new Set(sections.map((s) => s.key));
+    const targets = manuscript.outline.sections.filter((s) => !existing.has(s.key));
     try {
-      for (const item of manuscript.outline.sections) {
+      for (let i = 0; i < targets.length; i++) {
+        setSectionProgress(`${i + 1}/${targets.length}`);
         await api(`/api/manuscripts/${manuscript.id}/run`, {
           method: "POST",
-          body: JSON.stringify({ action: "section", sectionKey: item.key }),
+          body: JSON.stringify({ action: "section", sectionKey: targets[i].key }),
         });
         await reloadManuscript(manuscript.id);
       }
@@ -174,6 +179,7 @@ export function ManuscriptStudio({
       setError(err instanceof Error ? err.message : "Generation failed");
     } finally {
       setBusy(null);
+      setSectionProgress("");
     }
   }
 
@@ -499,7 +505,7 @@ export function ManuscriptStudio({
               disabled={busy !== null || !manuscript.outline}
               className="rounded-md bg-indigo-950 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-900 disabled:opacity-50"
             >
-              {busy === "all-sections" ? "Generating all…" : "Generate all missing"}
+              {busy === "all-sections" ? `Generating ${sectionProgress}…` : "Generate all missing"}
             </button>
           </div>
           {!manuscript.outline && (
@@ -543,6 +549,17 @@ export function ManuscriptStudio({
       {step === 6 && (
         <div className="rounded-lg border border-stone-200 bg-white p-5">
           <h3 className="font-serif font-semibold text-stone-900">7 · Evidence verification</h3>
+          {sections.some((s) => s.evidence?.stale) && (
+            <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              Edited after audit:{" "}
+              {sections
+                .filter((s) => s.evidence?.stale)
+                .map((s) => s.title)
+                .join(", ")}
+              . The claims below may no longer match the text — regenerate those sections to
+              re-audit.
+            </p>
+          )}
           {allClaims.length === 0 ? (
             <p className="mt-2 text-sm text-stone-500">Generate sections first (step 6).</p>
           ) : (

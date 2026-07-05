@@ -27,13 +27,24 @@ export async function DELETE(
   const paths = (docs ?? [])
     .map((d) => d.storage_path)
     .filter((p): p is string => Boolean(p));
+
+  // RLS: only the project owner or an org admin can delete. Delete the row
+  // first; remove stored files only after the permission check passed.
+  const { error, count } = await supabase
+    .from("projects")
+    .delete({ count: "exact" })
+    .eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!count) {
+    return NextResponse.json(
+      { error: "You lack permission to delete this project" },
+      { status: 403 }
+    );
+  }
+
   if (paths.length > 0) {
     await supabase.storage.from("papers").remove(paths);
   }
-
-  // RLS: only the project owner or an org admin can delete.
-  const { error } = await supabase.from("projects").delete().eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   await logAudit(supabase, {
     userId: user.id,

@@ -32,6 +32,7 @@ export type Claim = {
 };
 
 export type SectionEvidence = {
+  stale?: boolean; // content was hand-edited after the claims audit
   claims: Claim[];
   sources: {
     ref: string;

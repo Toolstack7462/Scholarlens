@@ -48,7 +48,12 @@ export function LibraryPanel({
 
   async function remove(id: string) {
     if (!confirm("Remove this document and its indexed text?")) return;
-    await fetch(`/api/documents/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/documents/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setError(data?.error ?? "Delete failed");
+      return;
+    }
     onChange((prev) => prev.filter((d) => d.id !== id));
   }
 

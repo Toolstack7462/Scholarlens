@@ -48,10 +48,21 @@ export async function POST(request: Request) {
       .insert({ project_id: projectId, user_id: user.id, mode })
       .select("id")
       .single();
-    if (error || !created) {
+    if (error?.code === "23505") {
+      // Concurrent request created it first (unique project_id+mode) — reuse it.
+      const { data: existing } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("mode", mode)
+        .single();
+      conversation = existing;
+    } else if (!error && created) {
+      conversation = created;
+    }
+    if (!conversation) {
       return NextResponse.json({ error: error?.message ?? "Conversation failed" }, { status: 500 });
     }
-    conversation = created;
   }
 
   const { data: historyRows } = await supabase

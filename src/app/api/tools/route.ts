@@ -7,6 +7,7 @@ import {
   methodologySystem,
   outlineSystem,
   feedbackSystem,
+  litReviewSystem,
 } from "@/lib/prompts";
 import { retrieveSources, extractSupport, citedSources, type Source } from "@/lib/rag";
 import { toolSchema, parseBody } from "@/lib/validate";
@@ -86,6 +87,26 @@ export async function POST(request: Request) {
         ],
         { temperature: 0.4, maxTokens: 2500 }
       );
+    } else if (tool === "lit_review") {
+      if (!readyDocs) {
+        return NextResponse.json(
+          { error: "Upload PDFs first — the review is synthesized from your library only." },
+          { status: 422 }
+        );
+      }
+      const focus = input || project.research_question || project.title;
+      const retrieved = await retrieveSources(supabase, projectId, focus, 16);
+      const answer = await chatComplete(
+        [
+          { role: "system", content: litReviewSystem(retrieved.context) },
+          { role: "user", content: `Topic: ${focus}\n\nWrite the mini literature review.` },
+        ],
+        { temperature: 0.3, maxTokens: 3500 }
+      );
+      const parsed = extractSupport(answer);
+      output = parsed.content;
+      support = parsed.support;
+      sources = citedSources(output, retrieved.sources);
     } else if (tool === "outline") {
       if (input.length < 15) {
         return NextResponse.json(

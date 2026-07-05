@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { embedTexts } from "@/lib/nvidia";
+import { rerank } from "@/lib/model-router";
 
 export type Source = {
   ref: string; // "S1"
@@ -22,6 +23,9 @@ type MatchRow = {
   similarity: number;
 };
 
+// Two-stage retrieval: vector search casts a wide net, the NVIDIA reranker
+// orders it, and only the top k reach the model. Rerank failure degrades
+// silently to vector order.
 export async function retrieveSources(
   supabase: SupabaseClient,
   projectId: string,
@@ -30,14 +34,21 @@ export async function retrieveSources(
 ): Promise<{ sources: Source[]; context: string }> {
   const [queryEmbedding] = await embedTexts([query], "query");
 
+  const fetchCount = Math.max(k * 2, 16);
   const { data, error } = await supabase.rpc("match_chunks", {
     p_project_id: projectId,
     p_query_embedding: queryEmbedding,
-    p_match_count: k,
+    p_match_count: fetchCount,
   });
   if (error) throw new Error(`Vector search failed: ${error.message}`);
 
-  const rows = (data ?? []) as MatchRow[];
+  let rows = (data ?? []) as MatchRow[];
+  if (rows.length > k) {
+    const order = await rerank(query, rows.map((r) => r.content));
+    if (order) rows = order.map((i) => rows[i]).filter(Boolean);
+  }
+  rows = rows.slice(0, k);
+
   const sources: Source[] = rows.map((row, i) => ({
     ref: `S${i + 1}`,
     documentId: row.document_id,
@@ -61,11 +72,14 @@ export async function retrieveSources(
 }
 
 // Parse the trailing "SUPPORT: full|partial|none" line the prompts mandate.
+// Tolerates markdown bold and trailing punctuation.
 export function extractSupport(answer: string): {
   content: string;
   support: "full" | "partial" | "none" | "unknown";
 } {
-  const match = answer.match(/\n?\s*SUPPORT:\s*(full|partial|none)\s*\.?\s*$/i);
+  const match = answer.match(
+    /\n?\s*\*{0,2}SUPPORT:\s*(full|partial|none)\s*\.?\s*\*{0,2}\s*$/i
+  );
   if (!match) return { content: answer.trim(), support: "unknown" };
   return {
     content: answer.slice(0, match.index).trim(),
@@ -73,8 +87,8 @@ export function extractSupport(answer: string): {
   };
 }
 
-// Keep only the sources the model actually cited, so the UI shows real citations.
+// Keep only the sources the model actually cited. No fallback: showing
+// uncited sources as citations would overstate the answer's grounding.
 export function citedSources(content: string, sources: Source[]): Source[] {
-  const used = sources.filter((s) => content.includes(`[${s.ref}]`));
-  return used.length > 0 ? used : sources.slice(0, 3);
+  return sources.filter((s) => content.includes(`[${s.ref}]`));
 }

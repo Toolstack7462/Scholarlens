@@ -14,7 +14,14 @@ export const chatSchema = z.object({
 
 export const toolSchema = z.object({
   projectId: z.uuid(),
-  tool: z.enum(["gap_finder", "abstract_improver", "methodology", "outline", "feedback"]),
+  tool: z.enum([
+    "gap_finder",
+    "abstract_improver",
+    "methodology",
+    "outline",
+    "feedback",
+    "lit_review",
+  ]),
   input: z.string().trim().max(12000).optional().default(""),
 });
 
@@ -30,7 +37,7 @@ export const matrixGenerateSchema = z.object({
 
 export const writingSchema = z.object({
   projectId: z.uuid(),
-  action: z.enum(["continue", "paraphrase", "clarify", "cite"]),
+  action: z.enum(["continue", "paraphrase", "clarify", "cite", "proofread"]),
   text: z.string().trim().min(1, "Provide some text to work with").max(24000),
 });
 

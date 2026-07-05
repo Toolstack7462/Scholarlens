@@ -49,11 +49,27 @@ export async function PATCH(
     .maybeSingle();
   if (!manuscript) return NextResponse.json({ error: "Manuscript not found" }, { status: 404 });
 
-  // Section content edit (Step 9 of the workflow).
+  // Section content edit (Step 9 of the workflow). Manual edits invalidate
+  // the claims audit, so the evidence is marked stale until regenerated.
   if (data.sectionKey !== undefined && data.sectionContent !== undefined) {
+    const { data: section } = await supabase
+      .from("manuscript_sections")
+      .select("evidence")
+      .eq("manuscript_id", id)
+      .eq("key", data.sectionKey)
+      .maybeSingle();
+
+    const evidence = section?.evidence
+      ? { ...(section.evidence as Record<string, unknown>), stale: true }
+      : null;
+
     const { error } = await supabase
       .from("manuscript_sections")
-      .update({ content: data.sectionContent, updated_at: new Date().toISOString() })
+      .update({
+        content: data.sectionContent,
+        evidence,
+        updated_at: new Date().toISOString(),
+      })
       .eq("manuscript_id", id)
       .eq("key", data.sectionKey);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
