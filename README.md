@@ -15,6 +15,7 @@ Built with Next.js 16, Supabase (Postgres + pgvector + Auth + Storage), and NVID
 - **Literature Matrix** (SciSpace-style) — auto-extracted paper × (objective, methods, sample, findings, limitations) comparison table, cached per document, CSV export
 - **Writing Studio** (Jenni-style) — autosaved draft editor with continue-writing (corpus-cited), academic paraphrase, clarity rewrite, and suggest-citations-from-my-library
 - **Tools** — Research Gap Finder (corpus-grounded), Abstract Improver, Methodology Advisor, Outline Generator, and supervisor-style Draft Feedback (Thesis-AI-style)
+- **Journal Manuscript Studio** (premium) — 10-step thesis→manuscript pipeline: thesis upload (PDF/DOCX), journal guideline extraction (paste or URL), thesis structure detection, outline generation, RAG-drafted sections with per-claim evidence labels, journal compliance score, and an evidence-gated DOCX export
 - Export any answer or draft to Word (.docx)
 
 ## Enterprise features (v2 — see ENTERPRISE.md)
@@ -28,7 +29,7 @@ Built with Next.js 16, Supabase (Postgres + pgvector + Auth + Storage), and NVID
 
 ## Setup
 
-1. **Supabase**: create a free project at supabase.com. Open *SQL Editor* and run, in order: all of `supabase/schema.sql`, then `supabase/migrations/002_enterprise.sql`, then `supabase/migrations/003_research_suite.sql`. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
+1. **Supabase**: create a free project at supabase.com. Open *SQL Editor* and run, in order: all of `supabase/schema.sql`, then `supabase/migrations/002_enterprise.sql`, `003_research_suite.sql`, and `004_manuscript_studio.sql`. (Optional for local dev: *Authentication → Providers → Email → disable "Confirm email"* so sign-up logs in immediately.)
 2. **NVIDIA key**: create a free API key at build.nvidia.com.
 3. **Env**: `copy .env.example .env.local` and fill in the three values.
 4. **Run**:
@@ -46,10 +47,12 @@ Open http://localhost:3000, sign up, create a project, upload a PDF.
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon (public) key — safe for the browser, RLS enforces access |
-| `NVIDIA_API_KEY` | NVIDIA API key — server-side only |
+| `NVIDIA_NIM_API_KEY` | NVIDIA API key — server-side only (`NVIDIA_API_KEY` also accepted) |
 | `NVIDIA_BASE_URL` | optional, default `https://integrate.api.nvidia.com/v1` |
-| `NVIDIA_CHAT_MODEL` | optional, default `nvidia/llama-3.1-nemotron-ultra-253b-v1` |
-| `NVIDIA_EMBED_MODEL` | optional, default `nvidia/nv-embedqa-e5-v5` (1024-dim — schema depends on this) |
+| `NVIDIA_REASONING_MODEL` | optional, default `nvidia/llama-3.1-nemotron-ultra-253b-v1` (`NVIDIA_CHAT_MODEL` also accepted) |
+| `NVIDIA_FAST_MODEL` | optional, default `nvidia/llama-3.3-nemotron-super-49b-v1` — titles/keywords/classification |
+| `NVIDIA_EMBEDDING_MODEL` | optional, default `nvidia/nv-embedqa-e5-v5` (1024-dim — schema depends on this; `NVIDIA_EMBED_MODEL` also accepted) |
+| `NVIDIA_RERANK_MODEL` / `NVIDIA_RERANK_URL` | optional reranker; on failure the app falls back to vector order |
 
 ## Notes
 

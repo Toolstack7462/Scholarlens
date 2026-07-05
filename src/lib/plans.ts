@@ -8,6 +8,7 @@ export type PlanLimits = {
   chatPerMonth: number;
   toolsPerMonth: number;
   uploadMb: number;
+  manuscripts: number; // Manuscript Studio is the premium module
 };
 
 const UNLIMITED = Number.POSITIVE_INFINITY;
@@ -19,6 +20,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     chatPerMonth: 100,
     toolsPerMonth: 30,
     uploadMb: 20,
+    manuscripts: 1,
   },
   pro: {
     projects: 25,
@@ -26,6 +28,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     chatPerMonth: 2000,
     toolsPerMonth: 500,
     uploadMb: 50,
+    manuscripts: 10,
   },
   enterprise: {
     projects: UNLIMITED,
@@ -33,6 +36,7 @@ export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
     chatPerMonth: UNLIMITED,
     toolsPerMonth: UNLIMITED,
     uploadMb: 100,
+    manuscripts: UNLIMITED,
   },
 };
 

@@ -34,6 +34,30 @@ export const writingSchema = z.object({
   text: z.string().trim().min(1, "Provide some text to work with").max(24000),
 });
 
+export const manuscriptCreateSchema = z.object({
+  projectId: z.uuid(),
+});
+
+export const manuscriptPatchSchema = z.object({
+  title: z.string().trim().max(300).optional(),
+  journalName: z.string().trim().max(200).optional(),
+  thesisDocumentId: z.uuid().nullish(),
+  outline: z.unknown().optional(),
+  sectionKey: z.string().trim().max(60).optional(),
+  sectionContent: z.string().max(100_000).optional(),
+});
+
+export const manuscriptRunSchema = z.object({
+  action: z.enum(["analyze", "journal", "outline", "section", "compliance"]),
+  guidelinesText: z.string().trim().max(60_000).optional().default(""),
+  guidelinesUrl: z.url().optional(),
+  sectionKey: z.string().trim().max(60).optional(),
+});
+
+export const manuscriptExportSchema = z.object({
+  confirm: z.boolean().optional().default(false),
+});
+
 export const draftSaveSchema = z.object({
   projectId: z.uuid(),
   title: z.string().trim().max(200).optional().default(""),

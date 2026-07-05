@@ -57,12 +57,12 @@ export function LibraryPanel({
       <div className="pb-3 border-b border-stone-200">
         <h2 className="font-serif font-semibold text-stone-900">Library</h2>
         <p className="mt-0.5 text-xs text-stone-500">
-          PDFs only, up to 20 MB. Answers cite these documents.
+          PDF or DOCX. Answers cite these documents.
         </p>
         <input
           ref={fileInput}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           multiple
           hidden
           onChange={(e) => handleFiles(e.target.files)}
@@ -72,7 +72,7 @@ export function LibraryPanel({
           disabled={uploading !== null}
           className="mt-3 w-full rounded-md bg-indigo-950 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-900 disabled:opacity-60"
         >
-          {uploading ? `Processing ${uploading}…` : "Upload PDFs"}
+          {uploading ? `Processing ${uploading}…` : "Upload documents"}
         </button>
         {uploading && (
           <p className="mt-2 text-xs text-stone-500">

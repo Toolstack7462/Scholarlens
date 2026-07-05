@@ -12,7 +12,10 @@ export type AuditAction =
   | "org.invite.revoke"
   | "org.invite.accept"
   | "org.member.role_change"
-  | "org.member.remove";
+  | "org.member.remove"
+  | "manuscript.create"
+  | "manuscript.delete"
+  | "manuscript.export";
 
 export async function logAudit(
   supabase: SupabaseClient,

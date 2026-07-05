@@ -57,6 +57,12 @@ export function Workspace({
             )}
           </div>
           <div className="flex items-center gap-4 shrink-0">
+            <Link
+              href={`/projects/${project.id}/manuscript`}
+              className="rounded-md border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-900 hover:bg-indigo-100"
+            >
+              Manuscript Studio
+            </Link>
             <span className="text-sm font-medium tracking-widest uppercase text-indigo-900 hidden sm:block">
               ScholarLens
             </span>

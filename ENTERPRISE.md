@@ -63,6 +63,17 @@ Best-of-breed features adapted from Consensus, SciSpace, Jenni AI, Scite AI, and
 
 All new AI routes enforce plan quotas ("tool" kind), rate limits, and record usage. Migration: `supabase/migrations/003_research_suite.sql`.
 
+## v4 — Journal Manuscript Studio (premium module)
+
+Thesis → journal manuscript pipeline at `/projects/[id]/manuscript` (linked from the workspace header). Plan-gated: free 1 manuscript, pro 10, enterprise unlimited.
+
+- **Model router** (`src/lib/model-router.ts`): reasoning model (Nemotron Ultra) for analysis/planning/drafting/compliance, fast model for titles/keywords/classification, NVIDIA reranker before each section draft — each with automatic fallback (reasoning↔fast; rerank failure → vector order). New env names (`NVIDIA_NIM_API_KEY`, `NVIDIA_REASONING_MODEL`, `NVIDIA_FAST_MODEL`, `NVIDIA_EMBEDDING_MODEL`, `NVIDIA_RERANK_MODEL`) with full back-compat for the old ones.
+- **DOCX ingestion**: the shared upload pipeline now accepts .docx (mammoth, pseudo-pages) alongside PDF — used by the whole app, not just the studio.
+- **Pipeline** (`/api/manuscripts/[id]/run`): analyze (thesis structure, fast model) → journal (requirement extraction from pasted text or SSRF-guarded URL; unknowns recorded as `not_stated`, never guessed) → outline (reasoning + fast title/keyword pass) → section (retrieve 20 → rerank → top 8 → draft only from excerpts, `[TO CONFIRM]` instead of invented numbers, trailing CLAIMS audit) → compliance (word counts/section order/statement flags computed in code; model judges; score = met + unclear/2).
+- **Evidence labels** per claim: supported_thesis / supported_reference / supported_guideline / needs_citation / needs_confirmation / revise. The last three **block DOCX export** (409 + list) unless the user ticks an explicit responsibility confirmation.
+- **Export**: DOCX with title page, sections, a removable source-map appendix, and a no-acceptance-guarantee disclaimer. PDF export deferred (DOCX is what journals ingest).
+- Tables `manuscripts` + `manuscript_sections` (migration `004_manuscript_studio.sql`), RLS via the existing access functions; audit actions `manuscript.create/delete/export`.
+
 ## Upgrading an existing install
 
 Run `supabase/migrations/002_enterprise.sql` in the Supabase SQL editor **after** the base `supabase/schema.sql`. It is idempotent and drops/recreates the RLS policies it replaces.

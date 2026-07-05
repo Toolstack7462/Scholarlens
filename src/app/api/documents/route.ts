@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
 import { extractPdfPages } from "@/lib/pdf";
+import { extractDocxPages } from "@/lib/docx";
 import { chunkPages } from "@/lib/chunk";
 import { embedTexts } from "@/lib/nvidia";
 import { getEffectivePlan, PLAN_LIMITS, isUnlimited } from "@/lib/plans";
@@ -19,6 +20,28 @@ function looksLikePdf(buffer: ArrayBuffer): boolean {
   );
 }
 
+function looksLikeZip(buffer: ArrayBuffer): boolean {
+  const head = new Uint8Array(buffer.slice(0, 4));
+  // "PK\x03\x04" — DOCX is a ZIP container
+  return head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+}
+
+const KIND_META = {
+  pdf: {
+    ext: ".pdf",
+    contentType: "application/pdf",
+    sniff: looksLikePdf,
+    extract: extractPdfPages,
+  },
+  docx: {
+    ext: ".docx",
+    contentType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    sniff: looksLikeZip,
+    extract: extractDocxPages,
+  },
+} as const;
+
 export async function POST(request: Request) {
   const { supabase, user } = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
@@ -33,9 +56,12 @@ export async function POST(request: Request) {
   if (!(file instanceof File) || !projectId) {
     return NextResponse.json({ error: "file and projectId are required" }, { status: 400 });
   }
-  if (!file.name.toLowerCase().endsWith(".pdf")) {
-    return NextResponse.json({ error: "Only PDF files are supported" }, { status: 400 });
+  const lower = file.name.toLowerCase();
+  const kind = lower.endsWith(".pdf") ? "pdf" : lower.endsWith(".docx") ? "docx" : null;
+  if (!kind) {
+    return NextResponse.json({ error: "Only PDF and DOCX files are supported" }, { status: 400 });
   }
+  const meta = KIND_META[kind];
 
   const { data: project } = await supabase
     .from("projects")
@@ -49,7 +75,7 @@ export async function POST(request: Request) {
 
   if (file.size > limits.uploadMb * 1024 * 1024) {
     return NextResponse.json(
-      { error: `PDF is larger than the ${limits.uploadMb} MB limit of the ${plan} plan` },
+      { error: `File is larger than the ${limits.uploadMb} MB limit of the ${plan} plan` },
       { status: 400 }
     );
   }
@@ -70,9 +96,9 @@ export async function POST(request: Request) {
   }
 
   const buffer = await file.arrayBuffer();
-  if (!looksLikePdf(buffer)) {
+  if (!meta.sniff(buffer)) {
     return NextResponse.json(
-      { error: "File content is not a valid PDF" },
+      { error: `File content is not a valid ${kind.toUpperCase()}` },
       { status: 400 }
     );
   }
@@ -100,21 +126,23 @@ export async function POST(request: Request) {
   };
 
   try {
-    // Keep the original PDF (private bucket, per-user path).
-    const storagePath = `${user.id}/${projectId}/${doc.id}.pdf`;
+    // Keep the original file (private bucket, per-user path).
+    const storagePath = `${user.id}/${projectId}/${doc.id}${meta.ext}`;
     const { error: uploadError } = await supabase.storage
       .from("papers")
-      .upload(storagePath, buffer, { contentType: "application/pdf" });
+      .upload(storagePath, buffer, { contentType: meta.contentType });
     if (!uploadError) {
       await supabase.from("documents").update({ storage_path: storagePath }).eq("id", doc.id);
     }
 
-    const pages = await extractPdfPages(buffer);
+    const pages = await meta.extract(buffer);
     const chunks = chunkPages(pages);
 
     if (chunks.length === 0) {
       return fail(
-        "No extractable text found. This looks like a scanned/image-only PDF, which is not yet supported."
+        kind === "pdf"
+          ? "No extractable text found. This looks like a scanned/image-only PDF, which is not yet supported."
+          : "No extractable text found in this DOCX file."
       );
     }
 
